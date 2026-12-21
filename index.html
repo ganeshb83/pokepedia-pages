@@ -642,7 +642,7 @@ function modelDetail(k){
 function modelTheme(k){const d=D[k],base=colors3d[d.types[0]]||colors3d.Bug,detail=modelDetail(k),kind=detail.kind,variant=detail.seed%97,secondary=colors3d[d.types[1]];let main=base[0],pale=base[1],dark=base[2];if(detail.material==='stone'){[main,pale,dark]=d.types[0]==='Rock'?colors3d.Rock:['#99846a','#c7b69b','#62584c']}else if(detail.material==='alloy'&&kind==='serpent'){[main,pale,dark]=colors3d.Steel}else if(detail.charge){
  [main,pale,dark]=detail.stage===0?['#efca65','#fff0c4','#50475a']:detail.stage>=2?['#d99a44','#ffe3aa','#574362']:['#e4bd4f','#fbe8a9','#4d435e'];
  if(d.types.includes('Psychic'))[main,pale,dark]=['#d5a36c','#ffe5b9','#584775'];else if(!/^pikachu|raichu|pichu|form-pichu/.test(k))[main,pale,dark]=['#db945e','#fff0c8','#634b57'];else if(d.mega)[main,pale,dark]=detail.seed%2?['#e6ac44','#f6d8a5','#594260']:['#c88e5b','#ffedc4','#46445b'];
- }return{...detail,kind,main,pale,dark,accent:d.mega?'#cab2e5':secondary?secondary[0]:d.types.includes('Fire')?'#e6ad69':d.types.includes('Grass')?'#91b271':'#c3c7aa',large:!!(d.mega||d.temporary||parseFloat(d.h)>=1.7),variant,stretch:.90+(variant%13)*.018,width:.89+(Math.floor(variant/7)%11)*.021,markings:variant%3}}
+ }if(plantModelPlans[k]){[main,pale,dark]=k==='venusaur-gmax'?['#399b76','#b9eb85','#245f54']:k==='mega-venusaur'?['#46987a','#b2eac4','#315a55']:['#5aa673','#c1ec96','#356b52']}return{...detail,kind,main,pale,dark,accent:d.mega?'#cab2e5':secondary?secondary[0]:d.types.includes('Fire')?'#e6ad69':d.types.includes('Grass')?'#91b271':'#c3c7aa',large:!!(d.mega||d.temporary||parseFloat(d.h)>=1.7),variant,stretch:.90+(variant%13)*.018,width:.89+(Math.floor(variant/7)%11)*.021,markings:variant%3}}
 function blendHex(a,b,t){return '#'+[0,1,2].map(i=>Math.round((parseInt(a.slice(1+i*2,3+i*2),16)*(1-t)+parseInt(b.slice(1+i*2,3+i*2),16)*t)).toString(16).padStart(2,'0')).join('')}
 // Three irregular rings and two planar caps; triangulated chamfers and split sides give actual flat faces.
 function facetRock(center,r,seed,color,light,dark,emit,metal=false){
@@ -655,14 +655,26 @@ function facetRock(center,r,seed,color,light,dark,emit,metal=false){
  for(let i=1;i<n-1;i++){face(ring[0][0],ring[0][i],ring[0][i+1],blendHex(color,dark,.24));face(ring[2][0],ring[2][i],ring[2][i+1],blendHex(color,light,.36))}
 }
 
+const plantModelPlans={
+ bulbasaur:{body:[.68,.45,.49],head:.37,canopy:'bud',leaves:5,leafLength:.48,petals:5,petalLength:.31,bloomColor:'#8ed369',vineCount:0},
+ ivysaur:{body:[.78,.51,.53],head:.40,canopy:'bud',leaves:7,leafLength:.65,petals:6,petalLength:.46,bloomColor:'#b776d9',vineCount:2},
+ venusaur:{body:[.84,.56,.61],head:.43,canopy:'bloom',leaves:7,leafLength:.88,petals:7,petalLength:.78,bloomColor:'#d15ca9',vineCount:2},
+ 'mega-venusaur':{body:[.91,.59,.66],head:.46,canopy:'crown',leaves:9,leafLength:1.02,petals:9,petalLength:.94,bloomColor:'#d473d0',vineCount:4},
+ 'venusaur-gmax':{body:[1.03,.54,.79],head:.45,canopy:'canopy',leaves:10,leafLength:1.32,petals:11,petalLength:1.55,bloomColor:'#f58c4b',vineCount:6}
+};
+const modelPartLabels={body:'Body & main structure',face:'Head & face',legs:'Legs & feet',arms:'Arms & hands',wings:'Wings & fins',tail:'Tail',surface:'Surface markings',foliage:'Leaves & stems',bloom:'Bud / flower canopy',vines:'Vines',shell:'Shell & armor',accessory:'Accessories',details:'Other details'};
+const modelPartsCache=new Map();
+function modelComponentList(k){if(!Object.hasOwn(D,k))return [];if(modelPartsCache.has(k))return modelPartsCache.get(k);const present=new Set(creaturePose(k,.24,'idle').map(s=>s.part||'body')),parts=Object.keys(modelPartLabels).filter(p=>present.has(p));modelPartsCache.set(k,parts);return parts}
+function componentShapes(shapes,part='all'){return part==='all'?shapes:shapes.filter(s=>(s.part||'body')===part)}
 function creaturePose(k,t,mode){
  const style=modelTheme(k),{kind,main,pale,dark,accent}=style,shapes=[],flight=mode.startsWith('fly'),walking=mode.includes('walk')||mode==='roll',striking=mode.includes('strike'),breath=mode==='breath',idle=mode==='idle';
  const stepPhase=t*2*Math.PI*(idle?1:4),strike=striking?Math.exp(-Math.pow((t-.57)/.18,2)):0,open=breath?Math.pow(Math.sin(Math.PI*t),2):strike*.45,flap=flight?Math.sin(t*Math.PI*10):idle?Math.sin(t*Math.PI*2)*.20:0;
  const bounce=walking?Math.abs(Math.sin(stepPhase))*.075:Math.sin(t*Math.PI*2)*.025,scale=style.large?1.05:.88;
  const dims=[style.stretch,1,style.width],point=p=>p.map((v,i)=>v*scale*dims[i]);
- const smooth=(p,r,c)=>shapes.push({type:'ell',p:point(p),r:point(r),color:c});
- const link=(a,b,r,c)=>shapes.push({type:'link',a:point(a),b:point(b),r:r*scale,color:c});
- const tri=(pts,c)=>shapes.push({type:'tri',pts:pts.map(point),color:c});
+ let part='body';const group=(name,fn)=>{const previous=part;part=name;try{return fn()}finally{part=previous}};
+ const smooth=(p,r,c)=>shapes.push({type:'ell',p:point(p),r:point(r),color:c,part});
+ const link=(a,b,r,c)=>shapes.push({type:'link',a:point(a),b:point(b),r:r*scale,color:c,part});
+ const tri=(pts,c)=>shapes.push({type:'tri',pts:pts.map(point),color:c,part});
  let bodyDetailed=false,rockIndex=0;
  const rock=(p,r,c=main)=>facetRock(p,r,style.seed+rockIndex++*137,c,pale,dark,tri,style.material==='alloy');
  // Markings are surface geometry on both flanks, so they follow the animated body rather than screen coordinates.
@@ -683,24 +695,24 @@ function creaturePose(k,t,mode){
   const core=c===main&&r[0]>=.28&&r[1]>=.23&&r[2]>=.22;
   if(core&&(style.material==='stone'||style.material==='alloy'&&kind==='serpent')){rock(p,r,c);return}
   smooth(p,r,c);
-  if(core&&!bodyDetailed&&kind!=='dragon'){bodyDetailed=true;skin(p,r)}
+  if(core&&!bodyDetailed&&kind!=='dragon'){bodyDetailed=true;group('surface',()=>skin(p,r))}
  };
  function spike(base,tip,width,col=dark){const d=vUnit(vSub(tip,base)),a=vUnit(vCross(d,Math.abs(d[2])>.85?[1,0,0]:[0,0,1])),b=vUnit(vCross(d,a));const ring=Array.from({length:5},(_,i)=>vAdd(base,vAdd(vMul(a,width*Math.cos(i*2*Math.PI/5)),vMul(b,width*Math.sin(i*2*Math.PI/5)))));for(let i=0;i<ring.length;i++)tri([ring[i],ring[(i+1)%ring.length],tip],i%2?col:blendHex(col,pale,.19))}
 
  // A separate shoulder, elbow, wrist, hip, knee and foot move in local space.
- function limb(hip,phase,upper,lower,r,front=false){
+ function limb(hip,phase,upper,lower,r,front=false){return group('legs',()=>{
    const walk=walking?Math.sin(stepPhase+phase):0,lift=walking?Math.max(0,Math.cos(stepPhase+phase))*.24:0;
    const kick=front?strike*.48:0;
    const knee=[hip[0]-.18+walk*.22+kick*.2,hip[1]-upper+lift*.42,hip[2]+.02];
    const foot=[hip[0]+walk*.36+kick,Math.max(.12,hip[1]-upper-lower+lift),hip[2]+(front?.05:0)];
    link(hip,knee,r,main);ell(knee,[r,r,r],main);link(knee,foot,r*.76,dark);ell(foot,[r*1.45,r*.52,r*.94],main);for(let j=-1;j<=1;j++)ell([foot[0]+r*1.12,foot[1]-.015,foot[2]+j*r*.55],[r*.45,r*.23,r*.21],pale);
- }
- function arm(shoulder,phase){const w=walking?Math.sin(stepPhase+phase)*.26:0,reach=strike*.62;
+ })}
+ function arm(shoulder,phase){return group('arms',()=>{const w=walking?Math.sin(stepPhase+phase)*.26:0,reach=strike*.62;
   const elbow=[shoulder[0]+.16+w*.55+reach*.35,shoulder[1]-.28+reach*.30,shoulder[2]+(shoulder[2]>0?.12:-.12)];
   const wrist=[elbow[0]+.21+w+reach*.58,elbow[1]-.16+reach*.15,elbow[2]*.96];
   link(shoulder,elbow,.15,main);if(style.material==='stone'){rock(elbow,[.18,.17,.16],main);link(elbow,wrist,.13,dark);rock(wrist,[.23,.20,.19],main)}else{ell(elbow,[.13,.13,.13],main);link(elbow,wrist,.13,main);ell(wrist,[.18,.14,.15],pale);}
- }
- function head(x,y,z,r,beak=false){
+ })}
+ function head(x,y,z,r,beak=false){return group('face',()=>{
   const tilt=open*.06;ell([x,y+tilt,z],[r,r*.83,r*.84],main);
   // Broad animal anatomy cues are distinct original crest / ear designs, not traced silhouettes.
   if(style.anatomy==='ears'){for(const sign of [-1,1]){const base=[x-r*.31,y+r*.50+tilt,z+sign*r*.51],tip=[x-r*(.53+style.markings*.12),y+r*(1.36+style.stage*.10)+tilt,z+sign*r*.78];spike(base,tip,r*.28,main);spike(vAdd(base,[r*.075,r*.06,sign*r*.025]),vAdd(tip,[r*.04,-r*.12,0]),r*.14,pale)}}
@@ -712,16 +724,36 @@ function creaturePose(k,t,mode){
   if(open>.03)ell([x+r*.65,y-r*.34-open*r*.24+tilt,z],[r*.43,r*(.10+open*.25),r*.40],'#302729');
   link(hinge,lower,r*.19,beak?accent:pale);ell(lower,[r*.45,r*.17,r*.44],beak?accent:pale);
   for(const sign of [-1,1]){ell([x+r*.27,y+r*.16+tilt,z+sign*r*.82],[r*.14,r*.17,r*.09],dark);ell([x+r*.29,y+r*.17+tilt,z+sign*r*.87],[r*.10,r*.13,r*.085],'#c7a45d');ell([x+r*.31,y+r*.17+tilt,z+sign*r*.93],[r*.062,r*.095,r*.044],'#14191d');ell([x+r*.33,y+r*.21+tilt,z+sign*r*.96],[r*.032,r*.037,r*.028],'#f7f2d9')}
+ })}
+ function tail(start,length=.95){return group('tail',()=>{let a=start;for(let i=1;i<=5;i++){const b=[start[0]-length*i/5,start[1]+Math.sin(i*.65+t*5)*.12-i*.04,start[2]+Math.sin(i*.7+t*6)*.17];link(a,b,.17*(1-i*.13),main);a=b}})}
+ function wing(root,sign,span=1.05){return group('wings',()=>{const lift=flap*.56,elbow=[root[0]-.38,root[1]+.34+lift*.4,root[2]+sign*span*.45],tip=[root[0]-.81,root[1]+.30+lift,root[2]+sign*span],low=[root[0]-.65,root[1]-.28+lift*.70,root[2]+sign*span*.70];link(root,elbow,.07,dark);link(elbow,tip,.055,dark);tri([root,elbow,tip],pale);tri([root,tip,low],accent);link(tip,low,.035,main);})}
+ // Construct a thick, separately modeled leaf or petal from curved cross-sections.
+ function botanicalBlade(root,a,len,width,rise,bow,color,edge,vein=true){
+  const along=[Math.cos(a),0,Math.sin(a)],across=[-Math.sin(a),0,Math.cos(a)],rings=[],base=root,end=vAdd(root,vAdd(vMul(along,len),[0,rise,0]));
+  for(const q of [.18,.49,.78]){const c=vAdd(root,vAdd(vMul(along,len*q),[0,rise*q+bow*Math.sin(q*Math.PI),0])),w=width*Math.sin(q*Math.PI),d=.027+.055*Math.sin(q*Math.PI);rings.push([vAdd(c,[0,d,0]),vAdd(c,vMul(across,w)),vAdd(c,[0,-d,0]),vAdd(c,vMul(across,-w))])}
+  for(let i=0;i<4;i++){tri([base,rings[0][i],rings[0][(i+1)%4]],i<2?color:edge);for(let j=0;j<2;j++){const c=i%2?edge:color;tri([rings[j][i],rings[j+1][i],rings[j+1][(i+1)%4]],c);tri([rings[j][i],rings[j+1][(i+1)%4],rings[j][(i+1)%4]],blendHex(c,color,.2))}tri([rings[2][i],end,rings[2][(i+1)%4]],i%2?edge:color)}
+  if(vein){let p=base;for(const r of rings){link(p,r[0],.018,blendHex(color,pale,.30));p=r[0]}link(p,end,.012,blendHex(color,pale,.30))}
  }
- function tail(start,length=.95){let a=start;for(let i=1;i<=5;i++){const b=[start[0]-length*i/5,start[1]+Math.sin(i*.65+t*5)*.12-i*.04,start[2]+Math.sin(i*.7+t*6)*.17];link(a,b,.17*(1-i*.13),main);a=b}}
- function wing(root,sign,span=1.05){const lift=flap*.56,elbow=[root[0]-.38,root[1]+.34+lift*.4,root[2]+sign*span*.45],tip=[root[0]-.81,root[1]+.30+lift,root[2]+sign*span],low=[root[0]-.65,root[1]-.28+lift*.70,root[2]+sign*span*.70];link(root,elbow,.07,dark);link(elbow,tip,.055,dark);tri([root,elbow,tip],pale);tri([root,tip,low],accent);link(tip,low,.035,main);}
- if(style.charge){
+ if(plantModelPlans[k]){
+  // Each seed-family form has its own authored, original canopy plan and tagged geometry batches.
+  const plan=plantModelPlans[k],giant=plan.canopy==='canopy',mega=plan.canopy==='crown',bud=plan.canopy==='bud',y=(giant?.76:.88)+bounce,stem=[-.20,y+plan.body[1]*.78,0],crownY=stem[1]+(giant?.40:mega?.42:bud?.18:.38),crown=[stem[0]-.08,crownY,0];
+  ell([-.09,y,0],plan.body,main);ell([.55,y+.14,0],[.32,.32,.36],main);head(.79,y+.20,0,plan.head);
+  for(const sign of [-1,1]){limb([.39,y-.14,sign*plan.body[2]*.69],sign*Math.PI,.32,.29,.17,true);limb([-.64,y-.11,sign*plan.body[2]*.72],sign*Math.PI+Math.PI,.32,.30,.20)}
+  group('foliage',()=>{link(stem,crown,.18,dark);smooth(stem,[.31,.17,.27],dark);for(let i=0;i<plan.leaves;i++){const a=i*Math.PI*2/plan.leaves+.22,root=[stem[0]+Math.cos(a)*.12,stem[1]+.075,Math.sin(a)*.12],length=plan.leafLength*(.87+.13*Math.sin(i*4+1)),rise=(giant?-.38:mega?.06:.13)+.07*Math.sin(t*6+i);botanicalBlade(root,a,length,length*.24,rise,giant?.21:.13,i%2?'#43ad79':'#86c758','#266b55')}if(giant||mega)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.6;botanicalBlade([crown[0],crown[1]-.15,0],a,plan.leafLength*.76,plan.leafLength*.19,-.24,.16,'#39b095','#28705a')}});
+  group('bloom',()=>{if(bud){smooth([crown[0],crownY+.21,0],[plan.petalLength*.69,.35,plan.petalLength*.65],plan.bloomColor);for(let i=0;i<plan.petals;i++){const a=i*2*Math.PI/plan.petals;botanicalBlade(crown,a,plan.petalLength,plan.petalLength*.36,.45,.035,blendHex(plan.bloomColor,'#f5d2ad',.18*(i%2)),blendHex(plan.bloomColor,'#435b72',.3),false)}}else{
+   // Broad, asymmetrical botanical petals; a separate upper collar and center for evolved forms.
+   smooth(crown,[plan.petalLength*.31,.16,plan.petalLength*.30],'#80674e');for(let i=0;i<plan.petals;i++){const a=i*Math.PI*2/plan.petals+.15,root=[crown[0]+Math.cos(a)*.12,crownY,Math.sin(a)*.12],length=plan.petalLength*(.89+.11*Math.cos(i*2.3));botanicalBlade(root,a,length,length*.27,giant?-.12:.07,giant?.27:.20,i%2?plan.bloomColor:blendHex(plan.bloomColor,giant?'#ffbf70':'#f4a8d3',.32),blendHex(plan.bloomColor,giant?'#a74167':'#784b8b',.46),false)}
+   if(giant||mega)for(let i=0;i<(giant?8:5);i++){const a=i*2*Math.PI/(giant?8:5)+.51;botanicalBlade([crown[0],crownY+.09,0],a,plan.petalLength*(giant?.56:.48),plan.petalLength*.19, .29,.16,giant?'#ffc250':'#f5a4da',giant?'#d3774b':'#ad65a3',false)}
+   smooth([crown[0],crownY+.18,0],[giant?.39:.26,.18,giant?.38:.24],'#ffe16d');for(let i=0;i<9;i++){const a=i*Math.PI*2/9;smooth([crown[0]+Math.cos(a)*.19,crownY+.27+.02*Math.sin(i),Math.sin(a)*.19],[.052,.062,.052],'#d78d39')}
+  }});
+  if(plan.vineCount)group('vines',()=>{for(let i=0;i<plan.vineCount;i++){const a=i*2*Math.PI/plan.vineCount+.58,sway=Math.sin(t*6.3+i)*.17,reach=giant?1.33:mega?.95:.61;let from=[stem[0]+Math.cos(a)*.13,stem[1]+.02,Math.sin(a)*.18];for(let j=1;j<=6;j++){const q=j/6,theta=a+q*.56+sway*q,p=[stem[0]+Math.cos(theta)*(reach*q+strike*.22*q),Math.max(.23,stem[1]-.76*q+(giant?.14:.10)*Math.sin(q*7+t*5+i)),Math.sin(theta)*(reach*q+strike*.10*q)];link(from,p,.095*(1-q*.73),i%2?'#55ba70':'#329768');from=p}botanicalBlade(from,a+.5,.19,.055,.10,.035,'#9ae478','#29876b')}});
+ }else if(style.charge){
   // An original explorer-rodent construction: broad rounded ears, copper cheek accents,
   // articulated crystal-fan tail, and a separate form-aware accessory layer.
   const junior=style.stage===0,senior=style.stage>=2,bodyY=.92+bounce+(senior?.10:0),hx=.24+strike*.10,hy=bodyY+.64+(senior?.08:0),hz=0,headR=junior?.40:.43;
   ell([-.12,bodyY,0],[senior?.45:.37,senior?.55:.43,.36],main);
   smooth([.12,bodyY-.05,0],[.25,.32,.28],pale);
-  smooth([hx,hy,hz],[headR,.37,.40],main);
+  part='face';smooth([hx,hy,hz],[headR,.37,.40],main);
   smooth([hx+.27,hy-.11,0],[.25,.15,.28],pale);
   smooth([hx+.48,hy-.075,0],[.055,.038,.070],dark);
   const jaw=[hx+.26,hy-.26-open*.12,0];
@@ -743,12 +775,12 @@ function creaturePose(k,t,mode){
    link(ep,mid,.13,main);smooth(mid,[.17,.22,.12],dark);smooth([mid[0]+.04,mid[1]-.025,mid[2]+z*.078],[.126,.16,.055],main);
    smooth([tip[0],tip[1]-.055,tip[2]],[.105,.13,.085],dark);
    const lift=walking?Math.max(0,Math.sin(stepPhase+sign))*0.13:0,reach=strike*.34;
-   link([.02,bodyY+.17,z*.30],[.23+reach,bodyY-.09+lift,z*.39],.11,main);
-   smooth([.30+reach,bodyY-.14+lift,z*.41],[.12,.14,.11],pale);
+   group('arms',()=>{link([.02,bodyY+.17,z*.30],[.23+reach,bodyY-.09+lift,z*.39],.11,main);
+   smooth([.30+reach,bodyY-.14+lift,z*.41],[.12,.14,.11],pale)});
    limb([-.17,bodyY-.23,z*.24],sign*Math.PI,.24,.23,.13);
   }
   // The bent tail stalk has a prismatic, forked electrical fin assembly, not the existing game's tail silhouette.
-  const swing=Math.sin(t*7)*.12,root=[-.43,bodyY-.14,0],bend=[-.72,bodyY-.11,swing*.4],joint=[-.96,bodyY+.22,swing],tip=[-1.10,bodyY+.48,swing*1.3];
+  part='tail';const swing=Math.sin(t*7)*.12,root=[-.43,bodyY-.14,0],bend=[-.72,bodyY-.11,swing*.4],joint=[-.96,bodyY+.22,swing],tip=[-1.10,bodyY+.48,swing*1.3];
   link(root,bend,.10,dark);link(bend,joint,.085,main);link(joint,tip,.072,main);
   const fin=senior?.36:junior?.21:.29,flare=senior?'#ac89ce':'#ffd36b';
   for(const side of [-1,1]){
@@ -760,7 +792,7 @@ function creaturePose(k,t,mode){
   spike([tip[0],tip[1]-.015,tip[2]],[tip[0]-.34,tip[1]+fin*.72,tip[2]],.13,pale);
   // Form-specific original explorer cap: separate crown, contrasting brim, seam, top button.
   if(style.cap){
-   const [crown,brim,trim]=explorerCapPalettes[style.cap],cy=hy+.35;
+   part='accessory';const [crown,brim,trim]=explorerCapPalettes[style.cap],cy=hy+.35;
    smooth([hx-.025,cy,0],[.363,.17,.33],crown);
    smooth([hx+.04,cy-.065,0],[.36,.056,.335],trim);
    smooth([hx+.24,cy-.075,0],[.29,.057,.32],brim);
@@ -775,9 +807,9 @@ function creaturePose(k,t,mode){
  }else if(kind==='quad'||kind==='crawler'){
   const y=.92+bounce;ell([-.08,y,0],[.78,.52,.53],main);ell([.55,y+.19,0],[.32,.35,.36],main);head(.82,y+.26,0,.39);
   for(const z of [-.35,.35]){limb([.38,y-.14,z],z>0?0:Math.PI,.38,.32,.17,true);limb([-.61,y-.13,z],z>0?Math.PI:0,.38,.32,.19)}
-  if(kind==='quad'&&D[k].types.includes('Grass')){const bloom=Number(D[k].stage)>=2,extra=k==='ivysaur'||bloom,stem=[-.23,y+.49,0];ell(stem,[.32,.31,.29],dark);for(let i=0;i<(extra?8:5);i++){const a=i*Math.PI*2/(extra?8:5),tip=[stem[0]+Math.cos(a)*(.53+(bloom?.17:0)),stem[1]+.22+Math.sin(t*6+i)*.03,Math.sin(a)*.45],mid=[stem[0]+Math.cos(a+.4)*.26,stem[1]+.14,Math.sin(a+.4)*.25];tri([stem,tip,mid],accent);tri([stem,tip,[stem[0]+Math.cos(a-.4)*.26,stem[1]+.12,Math.sin(a-.4)*.25]],main);link(stem,tip,.035,dark)}if(bloom){for(let j=0;j<7;j++){const a=j*Math.PI*2/7;ell([stem[0]+Math.cos(a)*.29,stem[1]+.41,Math.sin(a)*.28],[.20,.11,.18],'#bc887c')}ell([stem[0],stem[1]+.49,0],[.23,.15,.22],'#d4b477')}else ell([stem[0],stem[1]+.35,0],[.26,.38,.25],accent)}else{tail([-.74,y,0],.47+style.markings*.13);for(let i=0;i<3+style.markings;i++){const x=-.58+i*.22;if(style.material==='stone'||style.anatomy==='crest'){spike([x,y+.39,0],[x-.15,y+.76+.06*(i%2),0],.17,accent)}else ell([x,y+.43,0],[.14,.14+.035*(i%2),.23],accent)}for(const z of [-.24,.24])ell([.68,y+.55,z],[.11,.18,.10],dark)}
+  if(kind==='quad'&&D[k].types.includes('Grass')){part='foliage';const bloom=Number(D[k].stage)>=2,extra=k==='ivysaur'||bloom,stem=[-.23,y+.49,0];ell(stem,[.32,.31,.29],dark);for(let i=0;i<(extra?8:5);i++){const a=i*Math.PI*2/(extra?8:5),tip=[stem[0]+Math.cos(a)*(.53+(bloom?.17:0)),stem[1]+.22+Math.sin(t*6+i)*.03,Math.sin(a)*.45],mid=[stem[0]+Math.cos(a+.4)*.26,stem[1]+.14,Math.sin(a+.4)*.25];tri([stem,tip,mid],accent);tri([stem,tip,[stem[0]+Math.cos(a-.4)*.26,stem[1]+.12,Math.sin(a-.4)*.25]],main);link(stem,tip,.035,dark)}part='bloom';if(bloom){for(let j=0;j<7;j++){const a=j*Math.PI*2/7;ell([stem[0]+Math.cos(a)*.29,stem[1]+.41,Math.sin(a)*.28],[.20,.11,.18],'#bc887c')}ell([stem[0],stem[1]+.49,0],[.23,.15,.22],'#d4b477')}else ell([stem[0],stem[1]+.35,0],[.26,.38,.25],accent)}else{tail([-.74,y,0],.47+style.markings*.13);for(let i=0;i<3+style.markings;i++){const x=-.58+i*.22;if(style.material==='stone'||style.anatomy==='crest'){spike([x,y+.39,0],[x-.15,y+.76+.06*(i%2),0],.17,accent)}else ell([x,y+.43,0],[.14,.14+.035*(i%2),.23],accent)}for(const z of [-.24,.24])ell([.68,y+.55,z],[.11,.18,.10],dark)}
  }else if(kind==='fish'){
-  const y=1.1+bounce,swim=Math.sin(t*Math.PI*5);ell([-.04,y,0],[.82,.36,.28],main);head(.57,y+.02,0,.28);const tailRoot=[-.74,y,0],tailTip=[-1.21,y+.04,swim*.29];link(tailRoot,tailTip,.095,dark);tri([tailRoot,[-1.42,y+.47,swim*.32],tailTip],accent);tri([tailRoot,tailTip,[-1.42,y-.42,swim*.32]],pale);for(const sign of [-1,1]){const root=[.17,y-.13,sign*.19];tri([root,[-.42,y-.35,sign*.64+swim*.08],[-.05,y,sign*.37]],accent)}tri([[-.2,y+.29,0],[-.48,y+.75,0],[.27,y+.29,0]],dark);for(let i=0;i<3;i++)ell([-.48+i*.24,y+.02,.27],[.052,.23,.026],pale);
+  const y=1.1+bounce,swim=Math.sin(t*Math.PI*5);ell([-.04,y,0],[.82,.36,.28],main);head(.57,y+.02,0,.28);part='tail';const tailRoot=[-.74,y,0],tailTip=[-1.21,y+.04,swim*.29];link(tailRoot,tailTip,.095,dark);tri([tailRoot,[-1.42,y+.47,swim*.32],tailTip],accent);tri([tailRoot,tailTip,[-1.42,y-.42,swim*.32]],pale);part='wings';for(const sign of [-1,1]){const root=[.17,y-.13,sign*.19];tri([root,[-.42,y-.35,sign*.64+swim*.08],[-.05,y,sign*.37]],accent)}tri([[-.2,y+.29,0],[-.48,y+.75,0],[.27,y+.29,0]],dark);part='surface';for(let i=0;i<3;i++)ell([-.48+i*.24,y+.02,.27],[.052,.23,.026],pale);
  }else if(kind==='orb'||kind==='float'){
   const y=1.02+bounce+(kind==='float'?.28:0);ell([0,y,0],[.62,.63,.51],main);ell([.21,y-.08,0],[.45,.43,.40],pale);head(.39,y+.15,0,.31);for(const sign of [-1,1]){const wiggle=Math.sin(t*7+sign)*.12;link([.02,y+.11,sign*.39],[.21+strike*.42,y-.15+wiggle,sign*.67],.10,dark);if(style.material==='stone'){rock([.26+strike*.44,y-.16+wiggle,sign*.67],[.23,.18,.19],main);rock([.08,y+.04+wiggle,sign*.54],[.17,.15,.16],main)}else ell([.26+strike*.44,y-.16+wiggle,sign*.67],[.14,.12,.13],accent);if(kind==='orb')ell([-.10,.25,sign*.30],[.25,.15,.23],dark)}for(let i=0;i<3+style.markings;i++){const a=i*Math.PI*2/(3+style.markings);ell([Math.cos(a)*.44,y+.51,Math.sin(a)*.36],[.10,.12,.10],accent)}
  }else if(kind==='tendrils'){
@@ -795,7 +827,7 @@ function creaturePose(k,t,mode){
     if(style.material==='alloy'&&i%2===0&&i>0){for(const sign of [-1,1])spike([p[0],p[1]+r*.10,p[2]+sign*r*.56],[p[0]-r*.47,p[1]+r*.66,p[2]+sign*r*1.35],r*.28,pale)}
     prev=p;
    }
-   const hx=.92+strike*.11,hy=1.36+bounce,hz=prev[2]*.6;
+   part='face';const hx=.92+strike*.11,hy=1.36+bounce,hz=prev[2]*.6;
    rock([hx,hy,hz],[.44,.32,.40],main);rock([hx+.29,hy-.10,hz],[.38,.18,.33],pale);
    const lower=[hx+.27,hy-.34-open*.17,hz];rock(lower,[.32,.105,.29],dark);link([hx-.04,hy-.19,hz],lower,.11,main);
    for(const sign of [-1,1]){const zz=hz+sign*.36;rock([hx+.14,hy+.035,zz],[.15,.096,.065],dark);smooth([hx+.17,hy+.035,zz+sign*.047],[.07,.052,.022],'#eed89f');smooth([hx+.19,hy+.04,zz+sign*.065],[.025,.041,.012],'#24242a');}
@@ -817,7 +849,7 @@ function creaturePose(k,t,mode){
   ell([.02,y+.20,0],[.40,.42,.43],main);
   ell([.21,y-.10,0],[.27,.43,.31],pale);
   link([-.06,y+.35,0],neck,.25,main);link(neck,[headX-.12,headY-.16,0],.20,main);
-  // Long, layered reptilian skull and snout instead of a ball.
+  part='face';// Long, layered reptilian skull and snout instead of a ball.
   ell([headX-.08,headY,.0],[.32,.26,.23],main);
   ell([headX+.12,headY-.025,0],[.34,.17,.205],main);
   ell([headX+.30,headY-.065,0],[.22,.12,.175],pale);
@@ -842,13 +874,13 @@ function creaturePose(k,t,mode){
   }
   for(const z of [-.285,.285]){
    limb([-.14,y-.40,z],z>0?0:Math.PI,.33,.32,.195);arm([.12,y+.26,z],z>0?0:Math.PI);
-   // Broad, angular wing membranes with three articulated fingers.
+   part='wings';// Broad, angular wing membranes with three articulated fingers.
    const sign=Math.sign(z),f=flap*.54,root=[-.23,y+.24,z],elbow=[-.53,y+.71+f*.4,z+sign*.40],tip=[-.64,y+.88+f,z+sign*1.03],mid=[-.91,y+.34+f*.69,z+sign*.80],low=[-.78,y-.15+f*.35,z+sign*.51];
    link(root,elbow,.072,dark);link(elbow,tip,.051,main);
    tri([root,elbow,tip],'#568c8b');tri([root,tip,mid],'#427779');tri([root,mid,low],'#376365');
    link(root,mid,.037,main);link(root,low,.031,main);link(tip,mid,.025,dark);link(mid,low,.025,dark);
   }
-  // Long expressive tail with gradually smaller segments, curved upward under the flame.
+  part='tail';// Long expressive tail with gradually smaller segments, curved upward under the flame.
   let a=[-.46,y-.27,0];
   for(let i=1;i<=8;i++){
    const q=i/8,b=[-.46-1.04*q,y-.28-.27*Math.sin(q*Math.PI)+q*q*.38,Math.sin(q*2.1+t*6)*.19*q],r=.17*(1-q*.77);
@@ -863,7 +895,7 @@ function creaturePose(k,t,mode){
  }else {
   const y=1.08+bounce;ell([-.13,y,0],[.51,.64,.44],main);ell([.23,y-.03,0],[.33,.45,.35],pale);link([.05,y+.46,0],[.40,y+.75,0],.25,main);head(.51,y+.91,0,.38);
   for(const z of [-.30,.30]){limb([-.12,y-.44,z],z>0?0:Math.PI,.31,.29,.19);arm([.13,y+.32,z],z>0?0:Math.PI)}
-  if(kind==='turtle'){ell([-.40,y+.03,0],[.49,.67,.55],dark);ell([-.47,y+.05,0],[.44,.56,.48],main);for(let i=0;i<6;i++){const a=i*Math.PI/3;rock([-.66,y+.05+Math.cos(a)*.34,Math.sin(a)*.34],[.20,.19,.19],blendHex(main,dark,.32))}rock([-.84,y+.05,0],[.11,.24,.23],accent);if(style.large)for(const z of [-.36,.36]){link([-.41,y+.29,z],[.1,y+.57,z],.13,pale)}}
+  if(kind==='turtle'){part='shell';ell([-.40,y+.03,0],[.49,.67,.55],dark);ell([-.47,y+.05,0],[.44,.56,.48],main);for(let i=0;i<6;i++){const a=i*Math.PI/3;rock([-.66,y+.05+Math.cos(a)*.34,Math.sin(a)*.34],[.20,.19,.19],blendHex(main,dark,.32))}rock([-.84,y+.05,0],[.11,.24,.23],accent);if(style.large)for(const z of [-.36,.36]){link([-.41,y+.29,z],[.1,y+.57,z],.13,pale)}}
   else tail([-.48,y-.20,0],.95);
   if(kind==='dragon')for(const z of [-.29,.29])wing([-.19,y+.38,z],Math.sign(z),1.3);
  }
@@ -888,7 +920,7 @@ function webglCreature(canvas,side){
  const identity=[1,0,0,0,1,0,0,0,1];
  function drawMesh(basis,normal,center,color,count){gl.uniformMatrix3fv(uniform.uBasis,false,basis);gl.uniformMatrix3fv(uniform.uNormal,false,normal);gl.uniform3fv(uniform.uCenter,center);gl.uniform3fv(uniform.uColor,rgbaHex(color));gl.drawArrays(gl.TRIANGLES,0,count)}
  return {draw(shapes,night){
- const w=canvas.width,h=canvas.height;gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);const unit=Math.min(w/3.45,h/2.95);gl.uniform2f(uniform.uScale,2*unit/w,2*unit/h);gl.uniform1f(uniform.uSide,side===0?1:-1);gl.uniform1f(uniform.uNight,night);
+ const w=canvas.width,h=canvas.height;gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);const wide=shapes.some(s=>s.part==='bloom'&&s.type==='tri'&&s.pts.some(p=>Math.abs(p[0])>1.55||Math.abs(p[2])>1.55));const unit=Math.min(w/(wide?4.15:3.45),h/(wide?3.20:2.95));gl.uniform2f(uniform.uScale,2*unit/w,2*unit/h);gl.uniform1f(uniform.uSide,side===0?1:-1);gl.uniform1f(uniform.uNight,night);
  for(const s of shapes){
   if(s.type==='tri'){const [a,b,c]=s.pts,n=vUnit(vCross(vSub(b,a),vSub(c,a))),v=new Float32Array([...a,...n,...b,...n,...c,...n]);gl.bindBuffer(gl.ARRAY_BUFFER,triangleBuffer);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);bind(triangleBuffer);drawMesh(identity,identity,[0,0,0],s.color,3);continue}
   let center,r,axes=[[1,0,0],[0,1,0],[0,0,1]];
@@ -899,7 +931,7 @@ function webglCreature(canvas,side){
 }
 // A canvas-only fallback retains the same actual joint geometry on devices without WebGL.
 function canvasCreature(canvas,side){const c=canvas.getContext('2d');if(!c)return null;
- return {draw(shapes,night){const w=canvas.width,h=canvas.height,unit=Math.min(w/3.45,h/2.95),flip=side===0?1:-1;
+ return {draw(shapes,night){const w=canvas.width,h=canvas.height,wide=shapes.some(s=>s.part==='bloom'&&s.type==='tri'&&s.pts.some(p=>Math.abs(p[0])>1.55||Math.abs(p[2])>1.55)),unit=Math.min(w/(wide?4.15:3.45),h/(wide?3.20:2.95)),flip=side===0?1:-1;
  const p=a=>({x:w*.5+(a[0]*flip+.30*a[2])*unit,y:h*.97-(a[1]-.17*a[2])*unit,z:a[2]-.1*a[0]*flip});
  c.clearRect(0,0,w,h);
  const shade=(hex,f)=>{const rgb=rgbaHex(hex);return 'rgb('+rgb.map(x=>Math.round(Math.min(1,x*f*(1-night*.75))*255)).join(',')+')'};
@@ -1145,17 +1177,17 @@ function orbitCamera(yaw,elevation,zoom,w,h,focus='arena'){
 }
 // Stable orthographic fit for comparison: use actual generated geometry, not the reference image.
 const studioBoundsCache=new Map();
-function studioModelBounds(key,mode){
- const cacheKey=key+'|'+mode;if(studioBoundsCache.has(cacheKey))return studioBoundsCache.get(cacheKey);
+function studioModelBounds(key,mode,part='all'){
+ const cacheKey=key+'|'+mode+'|'+part;if(studioBoundsCache.has(cacheKey))return studioBoundsCache.get(cacheKey);
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  const include=(p,r=[0,0,0])=>{for(let i=0;i<3;i++){min[i]=Math.min(min[i],p[i]-r[i]);max[i]=Math.max(max[i],p[i]+r[i])}};
- for(const t of [0,.14,.28,.42,.57,.71,.86,1])for(const shape of creaturePose(key,t,mode)){
+ for(const t of [0,.14,.28,.42,.57,.71,.86,1])for(const shape of componentShapes(creaturePose(key,t,mode),part)){
   if(shape.type==='tri')shape.pts.forEach(p=>include(p));
   else if(shape.type==='ell')include(shape.p,shape.r);
   else{const r=Array(3).fill(shape.r*1.25);include(shape.a,r);include(shape.b,r)}
  }
  if(mode==='roll'){const radius=Math.hypot(Math.max(Math.abs(min[0]),Math.abs(max[0])),Math.max(Math.abs(min[1]-.95),Math.abs(max[1]-.95)));min[0]=-radius;max[0]=radius;min[1]=.95-radius;max[1]=.95+radius+.23}
- const bounds={min,max,center:min.map((p,i)=>(p+max[i])/2)};
+ if(!min.every(Number.isFinite)||!max.every(Number.isFinite))return studioModelBounds(key,mode,'all');const bounds={min,max,center:min.map((p,i)=>(p+max[i])/2)};
  if(studioBoundsCache.size>=100)studioBoundsCache.clear();studioBoundsCache.set(cacheKey,bounds);return bounds
 }
 function studioCamera(yaw,elevation,zoom,w,h,bounds){
@@ -1172,8 +1204,8 @@ function orbitSphere(n=10,m=6){
  return{points,faces}
 }
 const orbitUnitSphere=orbitSphere(),studioUnitSphere=orbitSphere(14,9);
-function orbitScene(ctx,w,h,stadium,yaw,elevation,zoom,night,time,participants,images={},focus='arena'){
- const studio=focus==='studio'&&!!D[participants[0]],modelKey=studio?participants[0]:null,mode=orbitMotion==='fly'&&studio&&!fusionCapabilities(modelKey).some(v=>v.id==='flight')?'idle':orbitMotion,bounds=studio?studioModelBounds(modelKey,mode):null;
+function orbitScene(ctx,w,h,stadium,yaw,elevation,zoom,night,time,participants,images={},focus='arena',part='all'){
+ const studio=focus==='studio'&&!!D[participants[0]],modelKey=studio?participants[0]:null,mode=orbitMotion==='fly'&&studio&&!fusionCapabilities(modelKey).some(v=>v.id==='flight')?'idle':orbitMotion,bounds=studio?studioModelBounds(modelKey,mode,part):null;
  if(studio)night=0;
  const palette=studio?{sky:'#f8fafc',horizon:'#dce6ef'}:orbitPalettes[stadium]||orbitPalettes.night,camera=studio?studioCamera(yaw,elevation,zoom,w,h,bounds):orbitCamera(yaw,elevation,zoom,w,h,focus),P=camera.project,items=[],light=vUnit([-.45,.83,.65]);
  const gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,orbitShade(palette.sky,1,night));gradient.addColorStop(1,orbitShade(palette.horizon,1,night));ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
@@ -1187,7 +1219,7 @@ function orbitScene(ctx,w,h,stadium,yaw,elevation,zoom,night,time,participants,i
  function cylinder(x,z,r,bottom,top,cap,side,n=32,layer=3){for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,p=[x+r*Math.cos(a),top,z+r*Math.sin(a)],q=[x+r*Math.cos(b),top,z+r*Math.sin(b)];poly([p,q,[q[0],bottom,q[2]],[p[0],bottom,p[2]]],side,{layer});poly([[x,top,z],p,q],cap,{shade:false,layer})}}
  function segment(r1,r2,y1,y2,a,b,color){poly([[Math.cos(a)*r1,y1,Math.sin(a)*r1],[Math.cos(b)*r1,y1,Math.sin(b)*r1],[Math.cos(b)*r2,y2,Math.sin(b)*r2],[Math.cos(a)*r2,y2,Math.sin(a)*r2]],color,{edge:true})}
  const positions=studio?[0,0]:[-2.05,2.05];
- if(studio){const base=Math.max(.3,Math.min(.72,(bounds.max[0]-bounds.min[0])*.29));ring(0,base,-.045,'#c5d1df',48,0);ring(base,base*1.24,-.05,'#d3dde7',48,0)}else{
+ if(studio){if(part==='all'){const base=Math.max(.3,Math.min(.72,(bounds.max[0]-bounds.min[0])*.29));ring(0,base,-.045,'#c5d1df',48,0);ring(base,base*1.24,-.05,'#d3dde7',48,0)}}else{
  cylinder(0,0,6.18,-.78,-.57,palette.ring,palette.ring,60,0);cylinder(0,0,5.98,-.57,-.48,palette.trim,palette.stand,60,0);cylinder(0,0,5.55,-.52,-.26,palette.ring,palette.ring,60,0);ring(0,4.78,-.245,palette.floor);ring(4.78,5.5,-.23,palette.trim);
  ring(5.53,5.92,-.47,palette.stand,60,1);ring(5.72,5.80,-.46,palette.accent,60,1);ring(3.42,3.48,-.224,palette.trim,60,2);
  for(let i=0;i<4;i++){const a=i*Math.PI/2;poly([[Math.cos(a-.045)*.7,-.215,Math.sin(a-.045)*.7],[Math.cos(a-.045)*4.75,-.215,Math.sin(a-.045)*4.75],[Math.cos(a+.045)*4.75,-.215,Math.sin(a+.045)*4.75],[Math.cos(a+.045)*.7,-.215,Math.sin(a+.045)*.7]],palette.stand,{shade:false,layer:2})}
@@ -1217,7 +1249,7 @@ function orbitScene(ctx,w,h,stadium,yaw,elevation,zoom,night,time,participants,i
  // Original articulated geometry for both selected roster entries.
  function creature(key,side){
   const x=positions[side],turn=side===0?0:Math.PI,c=Math.cos(turn),s=Math.sin(turn),mode=orbitMotion==='fly'&&!fusionCapabilities(key).some(v=>v.id==='flight')?'idle':orbitMotion,roll=mode==='roll'?time*Math.PI*2:0,rc=Math.cos(roll),rs=Math.sin(roll),tf=p=>{const px=mode==='roll'?p[0]*rc-(p[1]-.95)*rs:p[0],py=mode==='roll'?.95+p[0]*rs+(p[1]-.95)*rc+.22*Math.sin(time*Math.PI):p[1];return studio?[px,py,p[2]]:[x+.77*(px*c+p[2]*s),.18+.77*py,.77*(-px*s+p[2]*c)]};
-  const shapes=creaturePose(key,time,mode);
+  const shapes=studio?componentShapes(creaturePose(key,time,mode),part):creaturePose(key,time,mode);
   for(const shape of shapes){
    if(shape.type==='tri'){poly(shape.pts.map(tf),shape.color);continue}
    let center,axes=[[1,0,0],[0,1,0],[0,0,1]],r;
@@ -1247,15 +1279,16 @@ function orbitDialogMarkup(modelKey=null){
  const comparison=!!modelKey,stage='<div class="orbit-stage"><canvas id="orbit-canvas" tabindex="0" aria-label="'+(comparison?'3D creature model':'3D stadium')+', drag or use arrow keys to orbit"></canvas><span class="orbit-hint">Drag to spin · use sliders to inspect</span></div>';
  return '<div class="orbit-head"><div><h2>'+(comparison?D[modelKey].name+' · 3D Model Lab':'360° stadium view')+'</h2><p id="orbit-subtitle"></p></div><button class="battle-quiet" onclick="closeStadiumOrbit()" aria-label="Close model viewer">✕ Close</button></div>'+
  (comparison?'<div class="orbit-comparison"><section class="orbit-panel orbit-reference" aria-label="Reference illustration"><div class="orbit-panel-head">Reference artwork</div>'+art(D[modelKey])+'</section><section class="orbit-panel"><div class="orbit-panel-head">Interactive 3D model <span class="orbit-model-label">Original prototype</span></div>'+stage+'</section></div>':stage)+
- '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row"><label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> Compare the authorised illustration and original geometry. Imported rigged models remain available in battle.</p>'}
+ '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
+function setOrbitPart(v){const session=orbitSession;if(!session?.modelKey||orbitFocus!=='studio'||v!=='all'&&!modelComponentList(session.modelKey).includes(v))return;session.part=v;orbitZoom=1;syncOrbitControls();drawOrbit()}
 function setOrbitMotion(v){if(!['idle','walk','walkstrike','breath','fly','roll'].includes(v))return;orbitMotion=v;drawOrbit()}
-function setOrbitFocus(v){if(!['arena','you','bot','studio'].includes(v)||v==='studio'&&!orbitSession?.modelKey)return;orbitFocus=v;orbitZoom=v==='you'?1.25:1;syncOrbitControls();drawOrbit()}
+function setOrbitFocus(v){if(!['arena','you','bot','studio'].includes(v)||v==='studio'&&!orbitSession?.modelKey)return;orbitFocus=v;if(orbitSession?.modelKey&&v!=='studio')orbitSession.part='all';orbitZoom=v==='you'?1.25:1;syncOrbitControls();drawOrbit()}
 function setOrbitYaw(v){orbitYaw=((v%360)+360)%360;syncOrbitControls();drawOrbit()}
 function setOrbitElevation(v){orbitElevation=Math.max(12,Math.min(75,v));syncOrbitControls();drawOrbit()}
 function setOrbitZoom(v){orbitZoom=Math.max(.8,Math.min(1.5,v));syncOrbitControls();drawOrbit()}
-function syncOrbitControls(){for(const [id,value] of [['orbit-yaw',orbitYaw],['orbit-elevation',orbitElevation],['orbit-zoom',orbitZoom],['orbit-focus',orbitFocus]]){const e=document.getElementById(id);if(e)e.value=value}const d=document.getElementById('orbit-degrees');if(d)d.textContent=Math.round(orbitYaw)+'°'}
-function resetOrbitCamera(){orbitYaw=28;orbitElevation=orbitSession?.modelKey?20:30;orbitZoom=1;orbitFocus=orbitSession?.modelKey?'studio':'arena';syncOrbitControls();drawOrbit()}
-function drawOrbit(){const session=orbitSession;if(!session)return;const {canvas,ctx,stadium,participants,images}=session,rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,1.6),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(w<2||h<2)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}orbitScene(ctx,w,h,stadium,orbitYaw,orbitElevation,orbitZoom,battleNightAmount(),(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&orbitMotion==='idle'?0:(Date.now()/2400)%1),participants,images,orbitFocus)}
+function syncOrbitControls(){for(const [id,value] of [['orbit-yaw',orbitYaw],['orbit-elevation',orbitElevation],['orbit-zoom',orbitZoom],['orbit-focus',orbitFocus]]){const e=document.getElementById(id);if(e)e.value=value}const d=document.getElementById('orbit-degrees');if(d)d.textContent=Math.round(orbitYaw)+'°';const selector=document.getElementById('orbit-part');if(selector){selector.value=orbitSession?.part||'all';selector.disabled=orbitFocus!=='studio'}}
+function resetOrbitCamera(){if(orbitSession)orbitSession.part='all';orbitYaw=28;orbitElevation=orbitSession?.modelKey?20:30;orbitZoom=1;orbitFocus=orbitSession?.modelKey?'studio':'arena';syncOrbitControls();drawOrbit()}
+function drawOrbit(){const session=orbitSession;if(!session)return;const {canvas,ctx,stadium,participants,images}=session,rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,1.6),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(w<2||h<2)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}orbitScene(ctx,w,h,stadium,orbitYaw,orbitElevation,orbitZoom,battleNightAmount(),(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&orbitMotion==='idle'?0:(Date.now()/2400)%1),participants,images,orbitFocus,session.part||'all')}
 function closeStadiumOrbit(){const dlg=document.getElementById('stadium-orbit');if(dlg?.open)dlg.close();orbitSession=null}
 function openCreatureModel(k){if(!Object.hasOwn(D,k))return;openStadiumOrbit(k)}
 function openStadiumOrbit(modelKey=null){
@@ -1263,8 +1296,8 @@ function openStadiumOrbit(modelKey=null){
  let dialog=document.getElementById('stadium-orbit');if(!dialog){dialog=document.createElement('dialog');dialog.id='stadium-orbit';dialog.className='orbit-dialog';document.body.append(dialog)}
  dialog.classList.toggle('model-compare',!!modelKey);dialog.innerHTML=orbitDialogMarkup(modelKey);dialog.showModal();dialog.onclose=()=>{orbitSession=null};
  const stadium=page==='catch'?({fair:'meadow',rain:'aquatic',dry:'ground',heat:'volcanic',snow:'ice',storm:'night'}[adventure.weather]||'meadow'):battleMatch?.stadium||selectedStadium,participants=modelKey?[modelKey,null]:page==='catch'&&adventureFight?[adventureFight.active,adventureFight.wild]:battleMatch?[fighter(0).key,fighter(1).key]:[battleTeam[0]||'charizard',battleTeam[1]||'squirtle'];orbitFocus=modelKey?'studio':'arena';orbitMotion='idle';orbitYaw=28;orbitElevation=modelKey?20:30;orbitZoom=1;
- document.getElementById('orbit-subtitle').textContent=modelKey?(modelDetail(modelKey).cap?'explorer cap / charge tail':modelDetail(modelKey).charge?'electric detail / charge tail':modelDetail(modelKey).material+' / '+modelDetail(modelKey).pattern)+' · drag to rotate':stadiums[stadium].name+' · original modeled arena · rotate freely';
- const canvas=document.getElementById('orbit-canvas'),ctx=canvas.getContext('2d'),images={};orbitSession={canvas,ctx,stadium,participants,images,modelKey};
+ document.getElementById('orbit-subtitle').textContent=modelKey?(plantModelPlans[modelKey]?'layered botanical model':modelDetail(modelKey).cap?'explorer cap / charge tail':modelDetail(modelKey).charge?'electric detail / charge tail':modelDetail(modelKey).material+' / '+modelDetail(modelKey).pattern)+' · drag to rotate':stadiums[stadium].name+' · original modeled arena · rotate freely';
+ const canvas=document.getElementById('orbit-canvas'),ctx=canvas.getContext('2d'),images={};orbitSession={canvas,ctx,stadium,participants,images,modelKey,part:'all'};
  if(!ctx){closeStadiumOrbit();return}
  if(modelKey){const motion=document.getElementById('orbit-motion');if(motion?.options?.[4]&&!fusionCapabilities(modelKey).some(v=>v.id==='flight'))motion.options[4].disabled=true;}
  syncOrbitControls();let drag=null;
