@@ -609,14 +609,26 @@ const colors3d={Electric:['#d6a741','#f6df96','#7c5b36'],Ice:['#91c9dd','#d7ebee
 function rgbaHex(hex){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255]}
 // Original material and anatomy design rules, independent of the reference artwork.
 // The catalogue category and type select a broad construction style, never copied markings.
+// Original accessory palettes, intentionally different from the official hat designs.
+// Only records identified by the catalogue as cap-wearing get the headwear layer.
+const explorerCapPalettes={
+ original:['#287f88','#f4d9a3','#23465b'],hoenn:['#8d5595','#e9c0df','#45395f'],
+ sinnoh:['#466ab3','#e1ca75','#273957'],unova:['#417cbd','#f5b75f','#294666'],
+ kalos:['#8b4a66','#f2be93','#45385f'],alola:['#288674','#f3d279','#1f5050'],
+ partner:['#6c778c','#f7e7c9','#333f50'],world:['#cc7847','#8bd5cb','#723e46']
+};
 function modelDetail(k){
  const d=D[k],category=(d.category||'').toLowerCase(),stage=Number(d.stage)||0,hash=[...k].reduce((v,c)=>((v*33)^c.charCodeAt(0))>>>0,5381),rock=d.types.includes('Rock'),steel=d.types.includes('Steel'),kind=rigKind(k);
  const material=rock?'stone':steel?'alloy':kind==='turtle'||kind==='beetle'||kind==='cocoon'?'shell':'organic';
  const anatomy=/mouse|fox|rabbit|cat|dog|puppy|wolf|bear|kitten|pup|rodent/.test(category)?'ears':/spike|thorn|drill|horn|pin|armor|armour/.test(category)?'crest':/bird|beak|eagle|hawk|owl|bat|fossil/.test(category)?'plume':/seed|flower|weed|sprout|herb|leaf|mushroom/.test(category)?'foliage':'plain';
  const pattern=material==='stone'?'facets':material==='alloy'?'panels':material==='shell'?'plates':anatomy==='foliage'?'speckles':['spots','bands','freckles','patches'][hash%4];
- return{material,anatomy,pattern,stage,seed:hash,count:3+hash%4,kind};
+ const charge=d.types.includes('Electric')&&/mouse|rodent/.test(category),capMatch=charge&&k.match(/^pikachu-([a-z]+)-cap$/),cap=capMatch&&explorerCapPalettes[capMatch[1]]?capMatch[1]:null;
+ return{material,anatomy,pattern,stage,seed:hash,count:3+hash%4,kind,charge,cap};
 }
-function modelTheme(k){const d=D[k],base=colors3d[d.types[0]]||colors3d.Bug,detail=modelDetail(k),kind=detail.kind,variant=detail.seed%97,secondary=colors3d[d.types[1]];let main=base[0],pale=base[1],dark=base[2];if(detail.material==='stone'){[main,pale,dark]=d.types[0]==='Rock'?colors3d.Rock:['#99846a','#c7b69b','#62584c']}else if(detail.material==='alloy'&&kind==='serpent'){[main,pale,dark]=colors3d.Steel}return{...detail,kind,main,pale,dark,accent:d.mega?'#cab2e5':secondary?secondary[0]:d.types.includes('Fire')?'#e6ad69':d.types.includes('Grass')?'#91b271':'#c3c7aa',large:!!(d.mega||d.temporary||parseFloat(d.h)>=1.7),variant,stretch:.90+(variant%13)*.018,width:.89+(Math.floor(variant/7)%11)*.021,markings:variant%3}}
+function modelTheme(k){const d=D[k],base=colors3d[d.types[0]]||colors3d.Bug,detail=modelDetail(k),kind=detail.kind,variant=detail.seed%97,secondary=colors3d[d.types[1]];let main=base[0],pale=base[1],dark=base[2];if(detail.material==='stone'){[main,pale,dark]=d.types[0]==='Rock'?colors3d.Rock:['#99846a','#c7b69b','#62584c']}else if(detail.material==='alloy'&&kind==='serpent'){[main,pale,dark]=colors3d.Steel}else if(detail.charge){
+ [main,pale,dark]=detail.stage===0?['#efca65','#fff0c4','#50475a']:detail.stage>=2?['#d99a44','#ffe3aa','#574362']:['#e4bd4f','#fbe8a9','#4d435e'];
+ if(d.types.includes('Psychic'))[main,pale,dark]=['#d5a36c','#ffe5b9','#584775'];else if(!/^pikachu|raichu|pichu|form-pichu/.test(k))[main,pale,dark]=['#db945e','#fff0c8','#634b57'];else if(d.mega)[main,pale,dark]=detail.seed%2?['#e6ac44','#f6d8a5','#594260']:['#c88e5b','#ffedc4','#46445b'];
+ }return{...detail,kind,main,pale,dark,accent:d.mega?'#cab2e5':secondary?secondary[0]:d.types.includes('Fire')?'#e6ad69':d.types.includes('Grass')?'#91b271':'#c3c7aa',large:!!(d.mega||d.temporary||parseFloat(d.h)>=1.7),variant,stretch:.90+(variant%13)*.018,width:.89+(Math.floor(variant/7)%11)*.021,markings:variant%3}}
 function blendHex(a,b,t){return '#'+[0,1,2].map(i=>Math.round((parseInt(a.slice(1+i*2,3+i*2),16)*(1-t)+parseInt(b.slice(1+i*2,3+i*2),16)*t)).toString(16).padStart(2,'0')).join('')}
 // Three irregular rings and two planar caps; triangulated chamfers and split sides give actual flat faces.
 function facetRock(center,r,seed,color,light,dark,emit,metal=false){
@@ -689,7 +701,64 @@ function creaturePose(k,t,mode){
  }
  function tail(start,length=.95){let a=start;for(let i=1;i<=5;i++){const b=[start[0]-length*i/5,start[1]+Math.sin(i*.65+t*5)*.12-i*.04,start[2]+Math.sin(i*.7+t*6)*.17];link(a,b,.17*(1-i*.13),main);a=b}}
  function wing(root,sign,span=1.05){const lift=flap*.56,elbow=[root[0]-.38,root[1]+.34+lift*.4,root[2]+sign*span*.45],tip=[root[0]-.81,root[1]+.30+lift,root[2]+sign*span],low=[root[0]-.65,root[1]-.28+lift*.70,root[2]+sign*span*.70];link(root,elbow,.07,dark);link(elbow,tip,.055,dark);tri([root,elbow,tip],pale);tri([root,tip,low],accent);link(tip,low,.035,main);}
- if(kind==='quad'||kind==='crawler'){
+ if(style.charge){
+  // An original explorer-rodent construction: broad rounded ears, copper cheek accents,
+  // articulated crystal-fan tail, and a separate form-aware accessory layer.
+  const junior=style.stage===0,senior=style.stage>=2,bodyY=.92+bounce+(senior?.10:0),hx=.24+strike*.10,hy=bodyY+.64+(senior?.08:0),hz=0,headR=junior?.40:.43;
+  ell([-.12,bodyY,0],[senior?.45:.37,senior?.55:.43,.36],main);
+  smooth([.12,bodyY-.05,0],[.25,.32,.28],pale);
+  smooth([hx,hy,hz],[headR,.37,.40],main);
+  smooth([hx+.27,hy-.11,0],[.25,.15,.28],pale);
+  smooth([hx+.48,hy-.075,0],[.055,.038,.070],dark);
+  const jaw=[hx+.26,hy-.26-open*.12,0];
+  smooth([hx+.24,hy-.195-open*.065,0],[.15,.025+open*.065,.19],'#60404a');
+  smooth(jaw,[.17,.07,.20],pale);
+  for(const sign of [-1,1]){
+   const z=sign,cheek=senior?'#c25d45':'#e57855';
+   // Copper cheek stripe and tiny warm spark accents, not copied circular character markings.
+   const cheekPoint=(x,y)=>[hx+x,hy+y,z*(.40*Math.sqrt(Math.max(.05,1-(x/headR)**2-(y/.37)**2))+.021)];
+   const a=cheekPoint(.24,-.05),b=cheekPoint(.06,-.10),c=cheekPoint(.035,-.185),d=cheekPoint(.20,-.145),m=cheekPoint(.13,-.12);
+   for(const points of [[a,b,m],[b,c,m],[c,d,m],[d,a,m]])tri(z>0?points:[points[0],points[2],points[1]],cheek);
+   smooth([hx+.015,hy-.155,z*.375],[.034,.025,.022],'#eeab67');
+   smooth([hx+.24,hy+.105,z*.35],[.13,.135,.055],dark);
+   smooth([hx+.262,hy+.110,z*.393],[.081,.097,.026],'#fff1d4');
+   smooth([hx+.285,hy+.105,z*.42],[.042,.068,.018],'#372f42');
+   smooth([hx+.300,hy+.137,z*.434],[.017,.025,.012],'#fff8e6');
+   // Broad oval ear with charcoal outer rim and gold interior.
+   const sway=Math.sin(t*7+sign)*.032,ep=[hx-.17,hy+.32,z*.32],mid=[hx-.22,hy+.48+sway,z*.44],tip=[hx-.28,hy+.64+sway,z*.51];
+   link(ep,mid,.13,main);smooth(mid,[.17,.22,.12],dark);smooth([mid[0]+.04,mid[1]-.025,mid[2]+z*.078],[.126,.16,.055],main);
+   smooth([tip[0],tip[1]-.055,tip[2]],[.105,.13,.085],dark);
+   const lift=walking?Math.max(0,Math.sin(stepPhase+sign))*0.13:0,reach=strike*.34;
+   link([.02,bodyY+.17,z*.30],[.23+reach,bodyY-.09+lift,z*.39],.11,main);
+   smooth([.30+reach,bodyY-.14+lift,z*.41],[.12,.14,.11],pale);
+   limb([-.17,bodyY-.23,z*.24],sign*Math.PI,.24,.23,.13);
+  }
+  // The bent tail stalk has a prismatic, forked electrical fin assembly, not the existing game's tail silhouette.
+  const swing=Math.sin(t*7)*.12,root=[-.43,bodyY-.14,0],bend=[-.72,bodyY-.11,swing*.4],joint=[-.96,bodyY+.22,swing],tip=[-1.10,bodyY+.48,swing*1.3];
+  link(root,bend,.10,dark);link(bend,joint,.085,main);link(joint,tip,.072,main);
+  const fin=senior?.36:junior?.21:.29,flare=senior?'#ac89ce':'#ffd36b';
+  for(const side of [-1,1]){
+   const b=[tip[0]+.035,tip[1]-.04,tip[2]+side*.055],end=[tip[0]-.17,tip[1]+fin,tip[2]+side*(senior?.30:.25)];
+   spike(b,end,senior?.14:.11,flare);
+   const ridge=[joint[0]-.065,joint[1]+.06,joint[2]+side*.09];
+   spike(ridge,[joint[0]-.27,joint[1]+.25,joint[2]+side*.18],.07,main)
+  }
+  spike([tip[0],tip[1]-.015,tip[2]],[tip[0]-.34,tip[1]+fin*.72,tip[2]],.13,pale);
+  // Form-specific original explorer cap: separate crown, contrasting brim, seam, top button.
+  if(style.cap){
+   const [crown,brim,trim]=explorerCapPalettes[style.cap],cy=hy+.35;
+   smooth([hx-.025,cy,0],[.363,.17,.33],crown);
+   smooth([hx+.04,cy-.065,0],[.36,.056,.335],trim);
+   smooth([hx+.24,cy-.075,0],[.29,.057,.32],brim);
+   smooth([hx-.02,cy+.157,0],[.055,.035,.055],trim);
+   // Sewn-out seam accents on both sides, kept clear of the eyes and ears.
+   for(const sign of [-1,1]){
+    const z=sign;
+    link([hx-.16,cy+.105,z*.18],[hx+.06,cy+.09,z*.245],.011,brim);
+    link([hx-.25,cy+.04,z*.19],[hx-.16,cy+.105,z*.18],.011,brim)
+   }
+  }
+ }else if(kind==='quad'||kind==='crawler'){
   const y=.92+bounce;ell([-.08,y,0],[.78,.52,.53],main);ell([.55,y+.19,0],[.32,.35,.36],main);head(.82,y+.26,0,.39);
   for(const z of [-.35,.35]){limb([.38,y-.14,z],z>0?0:Math.PI,.38,.32,.17,true);limb([-.61,y-.13,z],z>0?Math.PI:0,.38,.32,.19)}
   if(kind==='quad'&&D[k].types.includes('Grass')){const bloom=Number(D[k].stage)>=2,extra=k==='ivysaur'||bloom,stem=[-.23,y+.49,0];ell(stem,[.32,.31,.29],dark);for(let i=0;i<(extra?8:5);i++){const a=i*Math.PI*2/(extra?8:5),tip=[stem[0]+Math.cos(a)*(.53+(bloom?.17:0)),stem[1]+.22+Math.sin(t*6+i)*.03,Math.sin(a)*.45],mid=[stem[0]+Math.cos(a+.4)*.26,stem[1]+.14,Math.sin(a+.4)*.25];tri([stem,tip,mid],accent);tri([stem,tip,[stem[0]+Math.cos(a-.4)*.26,stem[1]+.12,Math.sin(a-.4)*.25]],main);link(stem,tip,.035,dark)}if(bloom){for(let j=0;j<7;j++){const a=j*Math.PI*2/7;ell([stem[0]+Math.cos(a)*.29,stem[1]+.41,Math.sin(a)*.28],[.20,.11,.18],'#bc887c')}ell([stem[0],stem[1]+.49,0],[.23,.15,.22],'#d4b477')}else ell([stem[0],stem[1]+.35,0],[.26,.38,.25],accent)}else{tail([-.74,y,0],.47+style.markings*.13);for(let i=0;i<3+style.markings;i++){const x=-.58+i*.22;if(style.material==='stone'||style.anatomy==='crest'){spike([x,y+.39,0],[x-.15,y+.76+.06*(i%2),0],.17,accent)}else ell([x,y+.43,0],[.14,.14+.035*(i%2),.23],accent)}for(const z of [-.24,.24])ell([.68,y+.55,z],[.11,.18,.10],dark)}
@@ -999,7 +1068,7 @@ function defensePose(t,def,dx,dy){
 }
 function transformPose(el,v){el.style.transform='translate('+v.x+'px,'+v.y+'px) rotate('+v.angle+'deg) scale('+v.sx+','+v.sy+')'}
 function actorPoint(box,arena,side,k,mouth){
- const r=arena.getBoundingClientRect(),br=box.getBoundingClientRect(),img=box.querySelector('img'),h=rigKinds[rigKind(k)].jaw;if(mouth&&(liveAvatars.has(box)||licensedAvatars.has(box))){const u=Math.min(br.width/3.65,br.height/2.85),kind=rigKind(k),x=kind==='quad'||kind==='crawler'?1.06:kind==='serpent'?1.30:.76,y=kind==='quad'||kind==='crawler'?1.14:kind==='serpent'?1.20:kind==='bird'?1.61:kind==='insect'||kind==='beetle'||kind==='cutter'?1.32:1.83;return{x:br.left-r.left+br.width*.5+(side===0?1:-1)*x*u,y:br.top-r.top+br.height*.92-y*u}}
+ const r=arena.getBoundingClientRect(),br=box.getBoundingClientRect(),img=box.querySelector('img'),h=rigKinds[rigKind(k)].jaw;if(mouth&&(liveAvatars.has(box)||licensedAvatars.has(box))){const u=Math.min(br.width/3.65,br.height/2.85),kind=rigKind(k),detail=modelTheme(k),charge=liveAvatars.has(box)&&detail.charge,scale=detail.large?1.05:.88,x=charge?.70*scale:kind==='quad'||kind==='crawler'?1.06:kind==='serpent'?1.30:.76,y=charge?(detail.stage>=2?1.67:1.49)*scale:kind==='quad'||kind==='crawler'?1.14:kind==='serpent'?1.20:kind==='bird'?1.61:kind==='insect'||kind==='beetle'||kind==='cutter'?1.32:1.83;return{x:br.left-r.left+br.width*.5+(side===0?1:-1)*x*u,y:br.top-r.top+br.height*.92-y*u}}
  if(!mouth||!img||!img.naturalWidth)return{x:br.left-r.left+br.width*.5,y:br.top-r.top+br.height*.52};
  const sc=Math.min(br.width/img.naturalWidth,br.height/img.naturalHeight)*.93,iw=img.naturalWidth*sc,ih=img.naturalHeight*sc;
  return{x:br.left-r.left+(br.width-iw)/2+(side===1?1-h[0]:h[0])*iw,y:br.top-r.top+br.height-ih+h[1]*ih}
@@ -1150,8 +1219,8 @@ function openStadiumOrbit(modelKey=null){
  if(battleMatch?.animating||adventureFight?.busy)return;
  let dialog=document.getElementById('stadium-orbit');if(!dialog){dialog=document.createElement('dialog');dialog.id='stadium-orbit';dialog.className='orbit-dialog';document.body.append(dialog)}
  dialog.innerHTML=orbitDialogMarkup();dialog.showModal();dialog.onclose=()=>{orbitSession=null};
- const stadium=page==='catch'?({fair:'meadow',rain:'aquatic',dry:'ground',heat:'volcanic',snow:'ice',storm:'night'}[adventure.weather]||'meadow'):battleMatch?.stadium||selectedStadium,participants=modelKey?[modelKey,null]:page==='catch'&&adventureFight?[adventureFight.active,adventureFight.wild]:battleMatch?[fighter(0).key,fighter(1).key]:[battleTeam[0]||'charizard',battleTeam[1]||'squirtle'];orbitFocus=modelKey?'you':'arena';orbitMotion='idle';orbitZoom=modelKey?1.25:1;
- document.getElementById('orbit-subtitle').textContent=modelKey?D[modelKey].name+' · '+modelDetail(modelKey).material+' / '+modelDetail(modelKey).pattern+' · drag to rotate':stadiums[stadium].name+' · original modeled arena · rotate freely';
+ const stadium=page==='catch'?({fair:'meadow',rain:'aquatic',dry:'ground',heat:'volcanic',snow:'ice',storm:'night'}[adventure.weather]||'meadow'):battleMatch?.stadium||selectedStadium,participants=modelKey?[modelKey,null]:page==='catch'&&adventureFight?[adventureFight.active,adventureFight.wild]:battleMatch?[fighter(0).key,fighter(1).key]:[battleTeam[0]||'charizard',battleTeam[1]||'squirtle'];orbitFocus=modelKey?'you':'arena';orbitMotion='idle';orbitZoom=modelKey?(modelDetail(modelKey).charge?1.40:1.25):1;
+ document.getElementById('orbit-subtitle').textContent=modelKey?D[modelKey].name+' · '+(modelDetail(modelKey).cap?'explorer cap / charge tail':modelDetail(modelKey).charge?'electric detail / charge tail':modelDetail(modelKey).material+' / '+modelDetail(modelKey).pattern)+' · drag to rotate':stadiums[stadium].name+' · original modeled arena · rotate freely';
  const canvas=document.getElementById('orbit-canvas'),ctx=canvas.getContext('2d'),images={};orbitSession={canvas,ctx,stadium,participants,images};
  if(!ctx){closeStadiumOrbit();return}
  if(modelKey){document.getElementById('orbit-reference').innerHTML='<span>Reference artwork</span>'+art(D[modelKey]);const focus=document.getElementById('orbit-focus');if(focus?.options?.[2])focus.options[2].disabled=true;const motion=document.getElementById('orbit-motion');if(motion?.options?.[4]&&!fusionCapabilities(modelKey).some(v=>v.id==='flight'))motion.options[4].disabled=true;}
