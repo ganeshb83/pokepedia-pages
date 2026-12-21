@@ -660,8 +660,8 @@ const bugModelPlans={
  weedle:{kind:'larva',main:'#d7a668',pale:'#f8d99e',dark:'#9e653f',mark:'#c67880',eye:'#675785',segments:9,antenna:0,tail:true},
  metapod:{kind:'pupa',main:'#7fae84',pale:'#c9e6ae',dark:'#3f6d63',mark:'#a8c47c',eye:'#668caa',plates:6,curve:.31},
  kakuna:{kind:'pupa',main:'#d8b451',pale:'#f9e3a0',dark:'#967039',mark:'#edcc70',eye:'#765f96',plates:8,curve:.12},
- butterfree:{kind:'butterfly',main:'#8294b9',pale:'#dbe8e7',dark:'#4e557e',mark:'#72b6c3',eye:'#d38fc3',span:1.10,wings:2,wing:'#e6e9d9',wingEdge:'#688bb4',antenna:2},
- 'butterfree-gmax':{kind:'butterfly',main:'#776bc5',pale:'#f1dff5',dark:'#514477',mark:'#edb06f',eye:'#75d3d6',span:1.70,wings:3,wing:'#a9e2dc',wingEdge:'#b979c8',antenna:3},
+ butterfree:{kind:'butterfly',main:'#7888c8',pale:'#d8e6f0',dark:'#4a4b7e',mark:'#76bacd',eye:'#d689b7',span:1.42,wings:2,wing:'#f1ecdf',wingEdge:'#7188b8',antenna:2,feeler:'#5b6ba5',feelerTip:'#efb779'},
+ 'butterfree-gmax':{kind:'butterfly',main:'#8974cf',pale:'#f1dff5',dark:'#514477',mark:'#efb578',eye:'#75d3d6',span:2.66,wings:3,wing:'#b1eee1',wingEdge:'#bc83cc',antenna:3,feeler:'#766abb',feelerTip:'#ffd28b'},
  beedrill:{kind:'bee',main:'#e3bd58',pale:'#f8e6a8',dark:'#554962',mark:'#e78850',eye:'#b9749f',span:.84,wings:2,wing:'#b5ddeb',wingEdge:'#7499be',antenna:2,lance:.42},
  'mega-beedrill':{kind:'bee',main:'#ec9d52',pale:'#ffe0a0',dark:'#463858',mark:'#83c8c6',eye:'#d582a0',span:1.17,wings:2,wing:'#b3e5e4',wingEdge:'#8778b8',antenna:3,lance:.70},
  paras:{kind:'fungus',main:'#c78b53',pale:'#f4cd96',dark:'#815343',mark:'#e09675',eye:'#5a88a0',caps:2,capRadius:.30,cap:'#b97488',spots:'#f5d4aa'},
@@ -834,7 +834,39 @@ function creaturePose(k,t,mode){
      for(let j=1;j<=7;j++){const u=.10+j*.105;for(const w of [-.92,.92]){const pt=v(u,w);smooth([pt[0],pt[1]+.018,pt[2]],[.019,.014,.019],plan.wingEdge)}}
     });
   }}
-  if(b==='larva'){
+  // Fantasy winged companion: upright, expressive, two feet and two small hands.
+  // The large original fan shapes are sculpted separately from the tiny body.
+  function fantasyButterfly(){
+   const giant=plan.wings===3,y=1.00+bounce,hx=.09,hy=y+.52,headR=giant?.29:.32;
+   group('body',()=>{smooth([-.04,y,0],[.25,.36,.24],m);smooth([.14,y-.035,0],[.13,.26,.20],p)});
+   group('segments',()=>{smooth([-.06,y-.25,0],[.21,.18,.20],m);smooth([-.07,y-.34,0],[.15,.10,.15],mark)});
+   group('face',()=>{smooth([hx,hy,0],[headR*.88,headR,headR*1.03],m);smooth([hx+.21,hy-.135,0],[.095,.075,.136],p);smooth([hx+.255,hy-.155-open*.032,0],[.034,.025+open*.024,.071],d)});
+   for(const sign of [-1,1]){
+    group('eyes',()=>{const z=sign*.17,x=hx+.21,ey=hy+.055;smooth([x,ey,z],[.074,.145,.118],d);smooth([x+.042,ey+.006,z],[.044,.127,.098],eye);smooth([x+.069,ey+.002,z],[.024,.088,.056],'#333353');smooth([x+.084,ey+.045,z-sign*.022],[.015,.032,.026],'#fffaf1');smooth([x+.066,ey-.122,z+sign*.022],[.025,.023,.065],mark)});
+    group('legs',()=>{const q=walking?Math.sin(stepPhase+sign*Math.PI*.5)*.08:Math.sin(t*5+sign)*.02,root=[.02,y-.29,sign*.105],foot=[.13+q,y-.47+Math.max(0,q),sign*.125];link(root,foot,.066,d);smooth(foot,[.12,.073,.087],mark);smooth([foot[0]+.065,foot[1]-.012,foot[2]],[.06,.041,.058],p)});
+    group('arms',()=>{const root=[.04,y+.09,sign*.21],hand=[.20+strike*.20,y-.11,sign*.28];link(root,hand,.050,d);smooth(hand,[.068,.065,.071],mark)});
+    group('antennae',()=>{const root=[hx-.025,hy+.25,sign*.14],length=giant?.70:.49;let a=root;for(let j=1;j<=14;j++){const q=j/14,pt=[root[0]+.11*q+Math.sin(t*6+q*3)*.019*q,root[1]+length*q,root[2]+sign*(.30*Math.sin(q*1.4)+.025*q)];link(a,pt,.038*(1-q*.34),plan.feeler);smooth(pt,[.028,.033,.028],plan.feeler);a=pt}smooth(a,[.057,.06,.056],plan.feelerTip)});
+   }
+   // Broad vertical fans: curved closed ribbons with thin geometric inlays, not copied wing patterns.
+   for(const sign of [-1,1])for(let n=0;n<plan.wings;n++){
+    const fore=n===0,span=plan.span*(fore?1:n===1?.73:.47),lift=fore?(giant?1.42:.83):n===1?-.20:-.55,spread=span*(fore?.43:.36),root=[-.19-n*.038,y+.19-n*.105,sign*.11],sweep=.17+flap*.56;
+    function v(u,w,side=0){const q=u*span,outline=Math.pow(Math.sin(Math.PI*u),.69)*spread;return[root[0]-q*Math.sin(sweep)-.08*Math.sin(Math.PI*u)+side*.023,root[1]+lift*u+w*outline,root[2]+sign*q*Math.cos(sweep)]}
+    const steps=10,bands=6;
+    group('wings',()=>{for(let j=0;j<steps;j++)for(let l=0;l<bands;l++){
+     const a=.008+.984*j/steps,b=.008+.984*(j+1)/steps,w=-1+2*l/bands,W=w+2/bands,edge=l===0||l===bands-1||j===steps-1;
+     const color=edge?plan.wingEdge:blendHex(plan.wing,giant?mark:p,(giant?.07:.025)+.16*j/steps+.09*Math.abs(w));
+     for(const side of [-1,1]){const q=[v(a,w,side),v(b,w,side),v(b,W,side),v(a,W,side)];tri([q[0],q[1],q[2]],color);tri([q[0],q[2],q[3]],color)}
+    }
+    for(let j=0;j<steps;j++)for(const w of [-1,1]){const a=.008+.984*j/steps,b=.008+.984*(j+1)/steps,p0=v(a,w,1),p1=v(b,w,1),p2=v(b,w,-1),p3=v(a,w,-1);tri([p0,p1,p2],plan.wingEdge);tri([p0,p2,p3],plan.wingEdge)}
+    link(root,v(.11,0),.045,d)});
+    group('wingVeins',()=>{for(const side of [-1,1])for(let l=-2;l<=2;l++){
+     let a=v(.09,0,side);for(let j=1;j<=8;j++){const u=.09+j*.102,w=l*.38*Math.sin(Math.PI*u*.89),pt=v(u,w,side);pt[0]+=side*.012;link(a,pt,giant?.016:.012,plan.wingEdge);if(j%2===0)smooth(pt,[.018,.025,.025],mark);a=pt}
+    }});
+    group('surface',()=>{for(const side of [-1,1])for(let j=0;j<12;j++){const u=.26+j*.054,w=j%2?.64:-.64,pt=v(u,w,side);pt[0]+=side*.03;smooth(pt,[giant?.026:.017,giant?.055:.034,giant?.045:.028],j%3===0?mark:p)}});
+   }
+  }
+  if(b==='butterfly'){fantasyButterfly()}
+  else  if(b==='larva'){
    for(let j=0;j<plan.segments;j++){const q=j/(plan.segments-1),x=.61-q*1.47,y=.44+.12*Math.sin(q*3)+(.12*(1-q))+bounce+Math.sin(q*5+t*6)*.045,r=.28-.12*q,c=[x,y,0],rs=[r*.85,r,r*.83];
     group(j===0?'body':'segments',()=>{smooth(c,rs,j%2?blendHex(m,p,.11):m);smooth([x,y-r*.59,0],[r*.73,r*.43,r*.76],p)});
     dots(c,rs,5,mark);
@@ -1062,6 +1094,14 @@ function makeSphereMesh(){
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=v(i,j),b=v(i+1,j),c=v(i,j+1),d=v(i+1,j+1);for(const p of [a,c,b,b,c,d])data.push(...p,...p)}
  return new Float32Array(data)
 }
+// Keep unusual silhouettes (especially giant wings) inside the tactical avatar frame.
+function creatureRenderUnit(shapes,w,h,side){
+ const wide=shapes.some(s=>s.part==='bloom'&&s.type==='tri'&&s.pts.some(p=>Math.abs(p[0])>1.55||Math.abs(p[2])>1.55));
+ let unit=Math.min(w/(wide?4.15:3.45),h/(wide?3.20:2.95)),maxX=.1,maxY=.1,flip=side===0?1:-1;
+ const include=(p,r=[0,0,0])=>{maxX=Math.max(maxX,Math.abs(p[0]*flip+.30*p[2])+r[0]+.30*r[2]);maxY=Math.max(maxY,p[1]-.17*p[2]+r[1]+.17*r[2])};
+ for(const s of shapes){if(s.type==='tri')s.pts.forEach(p=>include(p));else if(s.type==='ell')include(s.p,s.r);else{const r=[s.r,s.r,s.r];include(s.a,r);include(s.b,r)}}
+ return Math.min(unit,w*.47/maxX,h*.92/maxY)
+}
 function webglCreature(canvas,side){
  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});if(!gl)return null;
  const vertex='attribute vec3 aPos;attribute vec3 aNormal;uniform mat3 uBasis;uniform mat3 uNormal;uniform vec3 uCenter;uniform vec2 uScale;uniform float uSide;varying vec3 vNorm;varying vec3 vWorld;void main(){vec3 w=uBasis*aPos+uCenter;vWorld=w;vec3 n=normalize(uNormal*aNormal);vNorm=vec3(n.x*uSide,n.y,n.z);float sx=(w.x*uSide+.30*w.z)*uScale.x;float sy=(w.y-.17*w.z)*uScale.y-.94;float sz=(-w.z+.10*w.x*uSide)*.19;gl_Position=vec4(sx,sy,sz,1.);}';
@@ -1075,7 +1115,7 @@ function webglCreature(canvas,side){
  const identity=[1,0,0,0,1,0,0,0,1];
  function drawMesh(basis,normal,center,color,count){gl.uniformMatrix3fv(uniform.uBasis,false,basis);gl.uniformMatrix3fv(uniform.uNormal,false,normal);gl.uniform3fv(uniform.uCenter,center);gl.uniform3fv(uniform.uColor,rgbaHex(color));gl.drawArrays(gl.TRIANGLES,0,count)}
  return {draw(shapes,night){
- const w=canvas.width,h=canvas.height;gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);const wide=shapes.some(s=>s.part==='bloom'&&s.type==='tri'&&s.pts.some(p=>Math.abs(p[0])>1.55||Math.abs(p[2])>1.55));const unit=Math.min(w/(wide?4.15:3.45),h/(wide?3.20:2.95));gl.uniform2f(uniform.uScale,2*unit/w,2*unit/h);gl.uniform1f(uniform.uSide,side===0?1:-1);gl.uniform1f(uniform.uNight,night);
+ const w=canvas.width,h=canvas.height;gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);const unit=creatureRenderUnit(shapes,w,h,side);gl.uniform2f(uniform.uScale,2*unit/w,2*unit/h);gl.uniform1f(uniform.uSide,side===0?1:-1);gl.uniform1f(uniform.uNight,night);
  for(const s of shapes){
   if(s.type==='tri'){const [a,b,c]=s.pts,n=vUnit(vCross(vSub(b,a),vSub(c,a))),v=new Float32Array([...a,...n,...b,...n,...c,...n]);gl.bindBuffer(gl.ARRAY_BUFFER,triangleBuffer);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);bind(triangleBuffer);drawMesh(identity,identity,[0,0,0],s.color,3);continue}
   let center,r,axes=[[1,0,0],[0,1,0],[0,0,1]];
@@ -1086,7 +1126,7 @@ function webglCreature(canvas,side){
 }
 // A canvas-only fallback retains the same actual joint geometry on devices without WebGL.
 function canvasCreature(canvas,side){const c=canvas.getContext('2d');if(!c)return null;
- return {draw(shapes,night){const w=canvas.width,h=canvas.height,wide=shapes.some(s=>s.part==='bloom'&&s.type==='tri'&&s.pts.some(p=>Math.abs(p[0])>1.55||Math.abs(p[2])>1.55)),unit=Math.min(w/(wide?4.15:3.45),h/(wide?3.20:2.95)),flip=side===0?1:-1;
+ return {draw(shapes,night){const w=canvas.width,h=canvas.height,unit=creatureRenderUnit(shapes,w,h,side),flip=side===0?1:-1;
  const p=a=>({x:w*.5+(a[0]*flip+.30*a[2])*unit,y:h*.97-(a[1]-.17*a[2])*unit,z:a[2]-.1*a[0]*flip});
  c.clearRect(0,0,w,h);
  const shade=(hex,f)=>{const rgb=rgbaHex(hex);return 'rgb('+rgb.map(x=>Math.round(Math.min(1,x*f*(1-night*.75))*255)).join(',')+')'};
@@ -1355,7 +1395,7 @@ function studioCamera(yaw,elevation,zoom,w,h,bounds){
 // The same grid is used for all selectable model parts; no texture or illustration pixels are sampled.
 const blockMeshCache=new Map();
 function buildBlockSculpture(key,part='all',density=56){
- density=density===36?36:density===72?72:56;
+ density=[36,56,72,104].includes(density)?density:56;
  const cacheKey=key+'|'+part+'|'+density;if(blockMeshCache.has(cacheKey))return blockMeshCache.get(cacheKey);
  const all=creaturePose(key,.24,'idle'),bounds=studioModelBounds(key,'idle'),step=Math.max(...bounds.max.map((v,i)=>v-bounds.min[i]))/density,origin=bounds.min.map(v=>v-step*2),dims=bounds.max.map((v,i)=>Math.ceil((v-origin[i])/step)+3),[nx,ny,nz]=dims;
  const occupied=new Map(),index=(x,y,z)=>x+nx*(y+ny*z),valid=(x,y,z)=>x>=0&&x<nx&&y>=0&&y<ny&&z>=0&&z<nz;
@@ -1468,9 +1508,9 @@ function orbitDialogMarkup(modelKey=null){
  const comparison=!!modelKey,stage='<div class="orbit-stage"><canvas id="orbit-canvas" tabindex="0" aria-label="'+(comparison?'3D creature model':'3D stadium')+', drag or use arrow keys to orbit"></canvas><span class="orbit-hint">Drag to spin · use sliders to inspect</span></div>';
  return '<div class="orbit-head"><div><h2>'+(comparison?D[modelKey].name+' · 3D Model Lab':'360° stadium view')+'</h2><p id="orbit-subtitle"></p></div><button class="battle-quiet" onclick="closeStadiumOrbit()" aria-label="Close model viewer">✕ Close</button></div>'+
  (comparison?'<div class="orbit-comparison"><section class="orbit-panel orbit-reference" aria-label="Reference illustration"><div class="orbit-panel-head">Reference artwork</div>'+art(D[modelKey])+'</section><section class="orbit-panel"><div class="orbit-panel-head">Interactive 3D model <span class="orbit-model-label">Original prototype</span></div>'+stage+'</section></div>':stage)+
- '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture (still pose)</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Block sculpture uses an original still pose with packed cubic cells; Smooth uses animation. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
+ '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture (still pose)</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option><option value="104">Ultra fine · 104 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Block sculpture uses an original still pose with packed cubic cells; Smooth uses animation. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
 function setOrbitDisplay(v){if(!orbitSession?.modelKey||!['smooth','blocks'].includes(v))return;orbitSession.display=v;if(v==='blocks'){orbitFocus='studio';orbitMotion='idle'}syncOrbitControls();drawOrbit()}
-function setOrbitDensity(v){if(!orbitSession?.modelKey||![36,56,72].includes(v))return;orbitSession.density=v;drawOrbit()}
+function setOrbitDensity(v){if(!orbitSession?.modelKey||![36,56,72,104].includes(v))return;orbitSession.density=v;drawOrbit()}
 function setOrbitPart(v){const session=orbitSession;if(!session?.modelKey||orbitFocus!=='studio'||v!=='all'&&!modelComponentList(session.modelKey).includes(v))return;session.part=v;orbitZoom=1;syncOrbitControls();drawOrbit()}
 function setOrbitMotion(v){if(orbitSession?.display==='blocks'&&orbitFocus==='studio')return;if(!['idle','walk','walkstrike','breath','fly','roll'].includes(v))return;orbitMotion=v;drawOrbit()}
 function setOrbitFocus(v){if(!['arena','you','bot','studio'].includes(v)||v==='studio'&&!orbitSession?.modelKey)return;orbitFocus=v;if(orbitSession?.modelKey&&v!=='studio')orbitSession.part='all';orbitZoom=v==='you'?1.25:1;syncOrbitControls();drawOrbit()}
@@ -1478,7 +1518,7 @@ function setOrbitYaw(v){orbitYaw=((v%360)+360)%360;syncOrbitControls();drawOrbit
 function setOrbitElevation(v){orbitElevation=Math.max(12,Math.min(75,v));syncOrbitControls();drawOrbit()}
 function setOrbitZoom(v){orbitZoom=Math.max(.8,Math.min(1.5,v));syncOrbitControls();drawOrbit()}
 function syncOrbitControls(){for(const [id,value] of [['orbit-yaw',orbitYaw],['orbit-elevation',orbitElevation],['orbit-zoom',orbitZoom],['orbit-focus',orbitFocus]]){const e=document.getElementById(id);if(e)e.value=value}const d=document.getElementById('orbit-degrees');if(d)d.textContent=Math.round(orbitYaw)+'°';const selector=document.getElementById('orbit-part');if(selector){selector.value=orbitSession?.part||'all';selector.disabled=orbitFocus!=='studio'}const blocks=orbitSession?.display==='blocks'&&orbitFocus==='studio',display=document.getElementById('orbit-display'),density=document.getElementById('orbit-density'),motion=document.getElementById('orbit-motion'),count=document.getElementById('orbit-block-count');if(display)display.value=orbitSession?.display||'smooth';if(density){density.value=orbitSession?.density||56;density.disabled=!blocks}if(motion){motion.value=orbitMotion;motion.disabled=blocks}if(count&&!blocks)count.textContent=''}
-function resetOrbitCamera(){if(orbitSession)orbitSession.part='all';orbitYaw=28;orbitElevation=orbitSession?.modelKey?20:30;orbitZoom=1;orbitFocus=orbitSession?.modelKey?'studio':'arena';syncOrbitControls();drawOrbit()}
+function resetOrbitCamera(){if(orbitSession)orbitSession.part='all';orbitYaw=bugModelPlans[orbitSession?.modelKey]?.kind==='butterfly'?72:28;orbitElevation=orbitSession?.modelKey?20:30;orbitZoom=1;orbitFocus=orbitSession?.modelKey?'studio':'arena';syncOrbitControls();drawOrbit()}
 function drawOrbit(){const session=orbitSession;if(!session)return;const {canvas,ctx,stadium,participants,images}=session,rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,1.6),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(w<2||h<2)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}if(orbitFocus==='studio'&&session.display==='blocks'&&session.modelKey){const mesh=drawBlockSculpture(ctx,w,h,session.modelKey,session.part||'all',session.density,orbitYaw,orbitElevation,orbitZoom);const count=document.getElementById('orbit-block-count');if(count)count.textContent=mesh.cells.toLocaleString()+' solid blocks';return}orbitScene(ctx,w,h,stadium,orbitYaw,orbitElevation,orbitZoom,battleNightAmount(),(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&orbitMotion==='idle'?0:(Date.now()/2400)%1),participants,images,orbitFocus,session.part||'all')}
 function closeStadiumOrbit(){const dlg=document.getElementById('stadium-orbit');if(dlg?.open)dlg.close();orbitSession=null}
 function openCreatureModel(k){if(!Object.hasOwn(D,k))return;openStadiumOrbit(k)}
@@ -1486,9 +1526,9 @@ function openStadiumOrbit(modelKey=null){
  if(battleMatch?.animating||adventureFight?.busy)return;
  let dialog=document.getElementById('stadium-orbit');if(!dialog){dialog=document.createElement('dialog');dialog.id='stadium-orbit';dialog.className='orbit-dialog';document.body.append(dialog)}
  dialog.classList.toggle('model-compare',!!modelKey);dialog.innerHTML=orbitDialogMarkup(modelKey);dialog.showModal();dialog.onclose=()=>{orbitSession=null};
- const stadium=page==='catch'?({fair:'meadow',rain:'aquatic',dry:'ground',heat:'volcanic',snow:'ice',storm:'night'}[adventure.weather]||'meadow'):battleMatch?.stadium||selectedStadium,participants=modelKey?[modelKey,null]:page==='catch'&&adventureFight?[adventureFight.active,adventureFight.wild]:battleMatch?[fighter(0).key,fighter(1).key]:[battleTeam[0]||'charizard',battleTeam[1]||'squirtle'];orbitFocus=modelKey?'studio':'arena';orbitMotion='idle';orbitYaw=28;orbitElevation=modelKey?20:30;orbitZoom=1;
+ const stadium=page==='catch'?({fair:'meadow',rain:'aquatic',dry:'ground',heat:'volcanic',snow:'ice',storm:'night'}[adventure.weather]||'meadow'):battleMatch?.stadium||selectedStadium,participants=modelKey?[modelKey,null]:page==='catch'&&adventureFight?[adventureFight.active,adventureFight.wild]:battleMatch?[fighter(0).key,fighter(1).key]:[battleTeam[0]||'charizard',battleTeam[1]||'squirtle'];orbitFocus=modelKey?'studio':'arena';orbitMotion='idle';orbitYaw=bugModelPlans[modelKey]?.kind==='butterfly'?72:28;orbitElevation=modelKey?20:30;orbitZoom=1;
  document.getElementById('orbit-subtitle').textContent=modelKey?(psychicModelPlans[modelKey]?(modelKey==='mega-mewtwo-x'?'power guardian / broad armor':modelKey==='mega-mewtwo-y'?'swift guardian / slender crest':'psychic guardian')+' · original design':electricMegaPlans[modelKey]?electricMegaPlans[modelKey].form+' / original transformation':bugModelPlans[modelKey]?'layered insect prototype / fine detail':plantModelPlans[modelKey]?'layered botanical model':fireModelPlans[modelKey]?'layered fire drake / tail flame':costumeModelPlans[modelKey]?costumeModelPlans[modelKey].theme+' / original costume':modelDetail(modelKey).cap?'explorer cap / charge tail':modelDetail(modelKey).charge?'electric detail / charge tail':modelDetail(modelKey).material+' / '+modelDetail(modelKey).pattern)+' · drag to rotate':stadiums[stadium].name+' · original modeled arena · rotate freely';
- const canvas=document.getElementById('orbit-canvas'),ctx=canvas.getContext('2d'),images={};orbitSession={canvas,ctx,stadium,participants,images,modelKey,part:'all',display:bugModelPlans[modelKey]?'blocks':'smooth',density:56};
+ const canvas=document.getElementById('orbit-canvas'),ctx=canvas.getContext('2d'),images={};orbitSession={canvas,ctx,stadium,participants,images,modelKey,part:'all',display:bugModelPlans[modelKey]?'blocks':'smooth',density:modelKey==='butterfree-gmax'?104:bugModelPlans[modelKey]?.kind==='butterfly'?72:56};
  if(!ctx){closeStadiumOrbit();return}
  if(modelKey){const motion=document.getElementById('orbit-motion');if(motion?.options?.[4]&&!fusionCapabilities(modelKey).some(v=>v.id==='flight'))motion.options[4].disabled=true;}
  syncOrbitControls();let drag=null;
