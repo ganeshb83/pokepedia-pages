@@ -687,7 +687,7 @@ function lightingAt(seconds,mode='cycle'){
 function battleLighting(){const elapsed=battleMatch&&Number.isFinite(battleMatch.startedAt)?(Date.now()-battleMatch.startedAt)/1000:0;return lightingAt(elapsed,arenaTimeMode)}
 function battleNightAmount(){return battleLighting().night}
 function chooseArenaTime(mode){if(!['cycle','day','night'].includes(mode))return;arenaTimeMode=mode;applyBattleLighting();if(page==='battle'&&battleMatch&&!battleMatch.animating)renderBattle();else if(page==='battle'&&!battleMatch)renderBattleSetup()}
-function lightingControls(){const l=battleLighting();return '<div class="cinematic-tools"><label>Creature view<select aria-label="Creature view" onchange="chooseArenaGraphics(this.value)"><option value="licensed" '+(arenaGraphics==='licensed'?'selected':'')+'>Recognisable models / artwork</option><option value="anatomy" '+(arenaGraphics==='anatomy'?'selected':'')+'>Animated 3D prototypes</option><option value="illustrated" '+(arenaGraphics==='illustrated'?'selected':'')+'>Encyclopedia illustrations</option></select></label><label>Lighting<select aria-label="Lighting" onchange="chooseArenaTime(this.value)"><option value="cycle" '+(arenaTimeMode==='cycle'?'selected':'')+'>Day → night cycle</option><option value="day" '+(arenaTimeMode==='day'?'selected':'')+'>Always day</option><option value="night" '+(arenaTimeMode==='night'?'selected':'')+'>Always night</option></select></label><span class="arena-clock" id="arena-clock">'+(l.night>.5?'🌙':'☀️')+' '+l.label+'</span></div>'}
+function lightingControls(){const l=battleLighting();return '<div class="cinematic-tools"><label>Creature view<select aria-label="Creature view" onchange="chooseArenaGraphics(this.value)"><option value="licensed" '+(arenaGraphics==='licensed'?'selected':'')+'>Recognisable models / artwork</option><option value="anatomy" '+(arenaGraphics==='anatomy'?'selected':'')+'>Animated 3D prototypes</option><option value="illustrated" '+(arenaGraphics==='illustrated'?'selected':'')+'>Encyclopedia illustrations</option>'+blockOptions()+'<label>Lighting<select aria-label="Lighting" onchange="chooseArenaTime(this.value)"><option value="cycle" '+(arenaTimeMode==='cycle'?'selected':'')+'>Day → night cycle</option><option value="day" '+(arenaTimeMode==='day'?'selected':'')+'>Always day</option><option value="night" '+(arenaTimeMode==='night'?'selected':'')+'>Always night</option></select></label><span class="arena-clock" id="arena-clock">'+(l.night>.5?'🌙':'☀️')+' '+l.label+'</span></div>'}
 function applyBattleLighting(){if(typeof document==='undefined'||!document.getElementById)return;const arena=document.getElementById('battle-arena'),clock=document.getElementById('arena-clock');const active=page==='battle'&&!!battleMatch&&!!arena,l=battleLighting();
  if(document.body?.classList)document.body.classList.toggle('pokepedia-night',active&&l.night>.62);
  if(!active||!arena.style?.setProperty)return;
@@ -697,7 +697,44 @@ function startLightingLoop(){applyBattleLighting();if(daylightLoop!==null||typeo
 
 // Original procedural anatomical combat avatars, not meshes from any existing game.
 // The encyclopedia illustrations remain available in the illustrated mode.
-let arenaGraphics='licensed';
+let arenaGraphics='licensed',battleDetail=72;
+function blockOptions(){
+ return '<option value="blocks" '+(arenaGraphics==='blocks'?'selected':'')+'>Animated 3D Block Models</option></select></label>'+(arenaGraphics==='blocks'?'<label>Block detail<select aria-label="Block detail" onchange="changeBattleDetail(Number(this.value),this)">'+[36,56,72,104].map((n,i)=>'<option value="'+n+'" '+(battleDetail===n?'selected':'')+'>'+['Standard','Fine','Extra Fine','Ultra Fine'][i]+'</option>').join('')+'</select></label>':'')
+}
+function changeBattleDetail(n,control){
+ if(battleMatch?.animating||typeof adventureFight!=='undefined'&&adventureFight?.busy){control.value=battleDetail;return}
+ if(![36,56,72,104].includes(n))return;
+ battleDetail=n;
+ for(const a of liveAvatars.values())a.renderer.refresh?.()
+}
+const blockCache=new Map();
+function battleBlocks(canvas,k,side){
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ if(!ctx)return;
+ let img;
+ function refresh(){
+ const id=[k,w,h,battleDetail].join('|');
+ img=blockCache.get(id);if(img)return;
+ img=document.createElement('canvas');img.width=w;img.height=h;
+ const c=img.getContext('2d'),mesh=buildBlockSculpture(k,'all',battleDetail,0,'idle'),camera=studioCamera(18,12,1.12,w,h,mesh.bounds),light=vUnit([-.45,.83,.65]);
+ if(!mesh.cells)throw Error('Empty mesh');
+ const faces=mesh.faces.filter(f=>vDot(f.normal,camera.dir)>0).sort((a,b)=>vDot(a.center,camera.dir)-vDot(b.center,camera.dir));
+ for(const f of faces){
+ c.fillStyle=c.strokeStyle=orbitShade(f.color,.68+.32*Math.abs(vDot(light,f.normal)));c.lineWidth=.6;c.beginPath();
+ f.pts.map(camera.project).forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();c.stroke()
+ }
+ if(blockCache.size>=8)blockCache.delete(blockCache.keys().next().value);
+ blockCache.set(id,img)
+ }
+ refresh();
+ return {refresh,dispose(){},draw(_,night,t=0,mode='idle'){
+ const pulse=Math.sin(Math.PI*t),idle=mode==='idle',roll=mode==='roll';
+ ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.scale(side?-1:1,1);
+ ctx.translate(idle||roll?0:w*.06*pulse,-h*(idle?.012*Math.sin(2*Math.PI*t):roll?.12*pulse:.04*pulse));
+ ctx.rotate(roll?2*Math.PI*clamp01((t-.24)/.62):idle?0:.09*pulse);
+ ctx.drawImage(img,-w/2,-h/2);ctx.restore()
+ }}
+}
 const liveAvatars=new Map();
 function vAdd(a,b){return a.map((x,i)=>x+b[i])}function vSub(a,b){return a.map((x,i)=>x-b[i])}function vMul(a,s){return a.map(x=>x*s)}function vDot(a,b){return a.reduce((n,x,i)=>n+x*b[i],0)}function vCross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function vUnit(a){return vMul(a,1/(Math.hypot(...a)||1))}
 const colors3d={Electric:['#d6a741','#f6df96','#7c5b36'],Ice:['#91c9dd','#d7ebee','#527e9a'],Ground:['#b08b62','#e3ca9f','#73583e'],Fire:['#ba6438','#efc695','#663e30'],Water:['#4c8196','#b5c8bf','#354f60'],Grass:['#567b58','#beda9b','#424f39'],Bug:['#839657','#e4c887','#515c38'],Flying:['#776a64','#d9c8a1','#494c55'],Rock:['#8a8276','#c3b7a0','#524d48'],Steel:['#778996','#d5dce1','#435764'],Poison:['#827497','#b7afcc','#564a70'],Normal:['#bca88e','#e8d9bd','#766657'],Fighting:['#a66b54','#ddac80','#65423b'],Psychic:['#b16ba4','#f4c8e0','#70486e'],Ghost:['#676b9d','#c2c5ef','#34375d'],Dragon:['#6d7baa','#c0cbe7','#353c68'],Dark:['#515567','#b6b5bf','#272b39'],Fairy:['#cf90b5','#f8d9eb','#965e90']};
@@ -1355,19 +1392,19 @@ function disposeAvatars(){disposeArenaScenery();disposeLicensedAvatars();for(con
 function mountCreature(box,k,side){
  if(!box||!box.clientWidth||!box.clientHeight)return;
  let canvas=document.createElement('canvas');canvas.className='anatomy-art';canvas.setAttribute('aria-hidden','true');const ratio=Math.min(1.6,window.devicePixelRatio||1);canvas.width=Math.round(box.clientWidth*ratio);canvas.height=Math.round(box.clientHeight*ratio);let renderer;
- try{renderer=webglCreature(canvas,side)}catch(e){console.warn('WebGL fallback',e)}
+ try{renderer=arenaGraphics==="blocks"?battleBlocks(canvas,k,side):webglCreature(canvas,side)}catch(e){console.warn('WebGL fallback',e)}
  if(!renderer){canvas=document.createElement('canvas');canvas.className='anatomy-art';canvas.setAttribute('aria-hidden','true');canvas.width=Math.round(box.clientWidth*ratio);canvas.height=Math.round(box.clientHeight*ratio);renderer=canvasCreature(canvas,side)}
  if(!renderer)return;const img=box.querySelector('img');box.appendChild(canvas);img?.classList.add('anatomy-hidden');
  const a={canvas,renderer,img,k,side,mode:'idle',p:0,manual:false};liveAvatars.set(box,a);renderer.draw(creaturePose(k,0,'idle'),battleNightAmount());return a
 }
 let creatureLoop=false;
 function mountArenaAvatars(getFighter=fighter){
- disposeAvatars();mountArenaScenery();if(arenaGraphics==='licensed'){mountLicensedAvatars(getFighter);return}if(arenaGraphics!=='anatomy'||typeof requestAnimationFrame!=='function'||!document.querySelector)return;
+ disposeAvatars();mountArenaScenery();if(arenaGraphics==='licensed'){mountLicensedAvatars(getFighter);return}if(!['anatomy','blocks'].includes(arenaGraphics)||typeof requestAnimationFrame!=='function'||!document.querySelector)return;
  for(let side=0;side<2;side++)mountCreature(document.querySelector('.arena-side-'+side+' .artbox'),getFighter(side).key,side);
- if(creatureLoop)return;creatureLoop=true;let last=0;function frame(ts){if(!liveAvatars.size){creatureLoop=false;return}if(ts-last>=33){last=ts;for(const [box,a] of liveAvatars){if(!box.isConnected){a.renderer.dispose();liveAvatars.delete(box);continue}if(!a.manual){a.p=(ts/2000)%1;a.mode='idle'}a.renderer.draw(arenaPose(a.k,a.p,a.mode),battleNightAmount())}}requestAnimationFrame(frame)}requestAnimationFrame(frame)
+ if(creatureLoop)return;creatureLoop=true;let last=0;function frame(ts){if(!liveAvatars.size){creatureLoop=false;return}if(ts-last>=33){last=ts;for(const [box,a] of liveAvatars){if(!box.isConnected){a.renderer.dispose();liveAvatars.delete(box);continue}if(!a.manual){a.p=(ts/2000)%1;a.mode='idle'}a.renderer.draw(a.renderer.refresh?null:arenaPose(a.k,a.p,a.mode),battleNightAmount(),a.p,a.mode)}}requestAnimationFrame(frame)}requestAnimationFrame(frame)
 }
 function activateRig(box,k,side,move){const imported=licensedAvatars.get(box);if(imported){imported.manual=true;imported.move=move;return{draw(p,mode){imported.p=p;imported.mode=mode},release(){imported.manual=false;imported.mode='idle';imported.move=null}}}const a=liveAvatars.get(box);if(a){a.manual=true;return{draw(p,mode){a.p=p;a.mode=mode},release(){a.manual=false;a.mode='idle'}}}return activateIllustrationRig(box,k,side)}
-function chooseArenaGraphics(mode){if(!['licensed','anatomy','illustrated'].includes(mode)||battleMatch?.animating)return;arenaGraphics=mode;if(page==='battle'&&battleMatch)renderBattle();else renderBattleSetup()}
+function chooseArenaGraphics(mode){if(!['licensed','anatomy','illustrated','blocks'].includes(mode)||battleMatch?.animating)return;if(mode==="blocks")battleDetail=72;arenaGraphics=mode;if(page==='battle'&&battleMatch)renderBattle();else renderBattleSetup()}
 
 // Locally imported, permission-cleared GLB models. No model files are bundled or uploaded.
 const modelRecords=new Map(),modelCache=new Map(),licensedAvatars=new Map();
@@ -2031,7 +2068,7 @@ function applyThrowReward(style,wild,partner,rng=Math.random){
  const weekly=awardWeeklyStone(style,wild,rng);if(weekly)rewards.push(weekly);return rewards.join(' ')
 }
 
-function renderWildBattle(){const f=adventureFight,moves=playerBattleMoves(f.active),forms=megaForms(f.base);main.innerHTML='<section class="catch-shell">'+catchTop(f.defeated?'Ready to catch!':'Wild battle',D[f.active].name+' and '+D[f.wild].name)+'<div class="battle-workspace"><div class="battle-scene">'+wildArenaMarkup()+'<div class="wild-view"><label>Creature view <select onchange="changeWildGraphics(this.value)"><option value="licensed" '+(arenaGraphics==='licensed'?'selected':'')+'>Imported model / artwork</option><option value="anatomy" '+(arenaGraphics==='anatomy'?'selected':'')+'>Articulated prototype</option><option value="illustrated" '+(arenaGraphics==='illustrated'?'selected':'')+'>Illustrated</option></select></label></div><div class="catch-log" role="status">'+f.message+'</div></div><aside class="battle-controls" aria-label="Wild battle moves and capture"><section class="catch-command"><div>'+(f.defeated?'<h2>Choose your throw</h2>'+captureAttemptMarkup(f)+'<p>Choose a throw based on your goal. Stronger and evolved Pokémon are harder to catch. Bonuses are awarded after a successful catch. One Mega Stone per 7 days; the first new catch after the cooldown earns it. Evolution points never count toward the 65 Mega Evolution wins.</p><div class="catch-moves throw-choices">'+Object.entries(throwStyles).map(([k,v])=>'<button '+(f.busy?'disabled':'')+' onclick="attemptCatch(\''+k+'\')"><span>'+v.icon+'</span><b>'+v.label+'</b><small>'+throwChance(k,f.wild,f.throwsUsed||0)+'% catch chance</small><span class="throw-perk">'+throwPerk(k,f.wild,f.base)+'</span></button>').join('')+'</div>':'<h2>Choose a move</h2><p>Natural ability: '+D[f.active].abilities[0]+' · Weather can boost moves. · Agility: '+(f.agility??3)+'/3</p>'+'<div class="catch-moves">'+moves.map((m,i)=>'<button '+(f.busy||m.fusion&&f.fusionCooldown||((f.agility??3)<(m.fusionAgility||0))?'disabled':'')+' onclick="adventureAttack('+i+')"><b>'+m.name+'</b><small>'+(m.fusionDefenseOnly?'Defense · no direct damage':m.type+' · '+m.style+' · '+catchDamage(f.active,m,f.wild,f.hp,f.max,.75)+' HP')+fusionDefenseDescription(m)+(m.fusion&&f.fusionCooldown?' · Cooling down':'')+'</small></button>').join('')+'</div>'+opponentMatchup(f.wild)+typeMatchupNotices(f.active,f.wild,'Wild'))+'</div><div class="catch-capture"><h2>'+ (f.defeated?'Capture':'Battle first')+'</h2><p>'+(f.defeated?'A failed catch can make the wild Pokémon escape. Your battle win still counts.':'Defeat the wild Pokémon to unlock your throws.')+'</p><button class="catch-secondary" '+(f.busy?'disabled':'')+' onclick="finishEncounter(\'You returned to the exploration circle.\')">Return to map</button></div></section>'+(!f.defeated&&forms.length?'<section class="catch-panel"><h2>✦ Mega Evolution</h2>'+forms.map(k=>'<button class="catch-secondary" '+(f.busy||f.mega||f.gmaxUsed||!canMegaEvolve(f.base,k)?'disabled':'')+' onclick="adventureMega(&quot;'+k+'&quot;)">'+D[k].name+' · '+megaLockText(f.base,k)+'</button>').join('')+'</section>':'')+wildGigantamaxMarkup(f)+'</aside></div></section>';
+function renderWildBattle(){const f=adventureFight,moves=playerBattleMoves(f.active),forms=megaForms(f.base);main.innerHTML='<section class="catch-shell">'+catchTop(f.defeated?'Ready to catch!':'Wild battle',D[f.active].name+' and '+D[f.wild].name)+'<div class="battle-workspace"><div class="battle-scene">'+wildArenaMarkup()+'<div class="wild-view"><label>Creature view <select onchange="changeWildGraphics(this.value)"><option value="licensed" '+(arenaGraphics==='licensed'?'selected':'')+'>Imported model / artwork</option><option value="anatomy" '+(arenaGraphics==='anatomy'?'selected':'')+'>Articulated prototype</option><option value="illustrated" '+(arenaGraphics==='illustrated'?'selected':'')+'>Illustrated</option>'+blockOptions()+'</div><div class="catch-log" role="status">'+f.message+'</div></div><aside class="battle-controls" aria-label="Wild battle moves and capture"><section class="catch-command"><div>'+(f.defeated?'<h2>Choose your throw</h2>'+captureAttemptMarkup(f)+'<p>Choose a throw based on your goal. Stronger and evolved Pokémon are harder to catch. Bonuses are awarded after a successful catch. One Mega Stone per 7 days; the first new catch after the cooldown earns it. Evolution points never count toward the 65 Mega Evolution wins.</p><div class="catch-moves throw-choices">'+Object.entries(throwStyles).map(([k,v])=>'<button '+(f.busy?'disabled':'')+' onclick="attemptCatch(\''+k+'\')"><span>'+v.icon+'</span><b>'+v.label+'</b><small>'+throwChance(k,f.wild,f.throwsUsed||0)+'% catch chance</small><span class="throw-perk">'+throwPerk(k,f.wild,f.base)+'</span></button>').join('')+'</div>':'<h2>Choose a move</h2><p>Natural ability: '+D[f.active].abilities[0]+' · Weather can boost moves. · Agility: '+(f.agility??3)+'/3</p>'+'<div class="catch-moves">'+moves.map((m,i)=>'<button '+(f.busy||m.fusion&&f.fusionCooldown||((f.agility??3)<(m.fusionAgility||0))?'disabled':'')+' onclick="adventureAttack('+i+')"><b>'+m.name+'</b><small>'+(m.fusionDefenseOnly?'Defense · no direct damage':m.type+' · '+m.style+' · '+catchDamage(f.active,m,f.wild,f.hp,f.max,.75)+' HP')+fusionDefenseDescription(m)+(m.fusion&&f.fusionCooldown?' · Cooling down':'')+'</small></button>').join('')+'</div>'+opponentMatchup(f.wild)+typeMatchupNotices(f.active,f.wild,'Wild'))+'</div><div class="catch-capture"><h2>'+ (f.defeated?'Capture':'Battle first')+'</h2><p>'+(f.defeated?'A failed catch can make the wild Pokémon escape. Your battle win still counts.':'Defeat the wild Pokémon to unlock your throws.')+'</p><button class="catch-secondary" '+(f.busy?'disabled':'')+' onclick="finishEncounter(\'You returned to the exploration circle.\')">Return to map</button></div></section>'+(!f.defeated&&forms.length?'<section class="catch-panel"><h2>✦ Mega Evolution</h2>'+forms.map(k=>'<button class="catch-secondary" '+(f.busy||f.mega||f.gmaxUsed||!canMegaEvolve(f.base,k)?'disabled':'')+' onclick="adventureMega(&quot;'+k+'&quot;)">'+D[k].name+' · '+megaLockText(f.base,k)+'</button>').join('')+'</section>':'')+wildGigantamaxMarkup(f)+'</aside></div></section>';
  setBattleHeaderOffset();mountArenaAvatars(wildFighter)
 }
 function lockWildUI(){if(typeof document.querySelectorAll==='function')document.querySelectorAll('.catch-command button,.catch-panel button').forEach(x=>x.disabled=true)}
@@ -2058,7 +2095,7 @@ function wildGigantamaxMarkup(f){if(f.defeated)return '';if(f.gmaxTurns)return '
 async function adventureGigantamax(form){const f=adventureFight;if(!canGigantamaxWild(f,form))return;f.busy=true;lockWildUI();await wildAction('gigantamax',form,0);if(adventureFight!==f)return;const ratio=f.hp/f.max;f.gmaxBaseMax=f.max;f.max=Math.round(f.max*1.5);f.hp=Math.max(1,Math.round(ratio*f.max));f.active=form;f.gmaxUsed=true;f.gmaxTurns=3;f.message=D[form].name+' transformed for three action turns!';redrawWild();await wildAction('move',0,1);if(adventureFight!==f)return;f.busy=false;if(wildReply(f))redrawWild()}
 async function adventureMega(form){const f=adventureFight;if(!f||f.busy||f.defeated||f.mega||f.gmaxUsed||!canMegaEvolve(f.base,form))return;f.busy=true;lockWildUI();await wildAction('mega',form,0);if(adventureFight!==f)return;const fraction=f.hp/f.max;f.active=form;f.max=battleStats(form).hp;f.hp=Math.max(1,Math.round(fraction*f.max));f.mega=true;f.message=D[form].name+' transformed!';redrawWild();await wildAction('move',0,1);if(adventureFight!==f)return;f.busy=false;if(wildReply(f))redrawWild()}
 
-function changeWildGraphics(v){if(!adventureFight||adventureFight.busy||!['licensed','anatomy','illustrated'].includes(v))return;arenaGraphics=v;redrawWild()}
+function changeWildGraphics(v){if(!adventureFight||adventureFight.busy||!['licensed','anatomy','illustrated','blocks'].includes(v))return;if(v==="blocks")battleDetail=72;arenaGraphics=v;redrawWild()}
 
 // Trainer Profile: private, browser-local, and portable as a JSON file.
 const TRAINER_KEY='pokepedia-trainer-v1',TRAINER_RESTORE_KEY='pokepedia-before-restore-v1',TRAINER_FORMAT='pokepedia-trainer-save',TRAINER_VERSION=1;
