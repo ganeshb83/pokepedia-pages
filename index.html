@@ -2367,6 +2367,12 @@ initCountryAnalytics();
 #pqLearn #pqHint{margin:12px 0 0;font-weight:700;color:#874f14}
 #pqLearn .pqStats{padding:14px;border-radius:14px;background:#f1f4f7;margin-bottom:15px;font-size:14px;font-weight:800}
 #pqLearn progress{display:block;width:100%;height:11px;accent-color:#138467;margin-top:6px}
+#pqLearn .pqGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center;gap:7px;font-size:clamp(13px,3vw,16px)}
+#pqLearn .pqGrid button{height:54px}
+#pqLearn .pqTrail{display:grid;place-items:center;width:175px;aspect-ratio:1;border-radius:50%;border:3px dashed #13775d;margin:auto;background:radial-gradient(circle,#d6f6df 44%,#9dd8bc 45%,#e6f9e9 47%)}
+#pqLearn .pqTrail button{background:#124b43;color:white}
+#pqLearn #pqFind{display:block;padding:13px;border:2px solid #18856b;border-radius:12px;width:100%;margin:8px 0;font-size:16px}
+#pqLearn .pqPick{min-height:70px}
 </style>
 <dialog id="pqLearn" aria-labelledby="pqTitle"></dialog>
 <script>
@@ -2381,11 +2387,6 @@ const sections=[
 ['Explore and favourites','Search by name or number. Open a card to see abilities, weaknesses, evolutions and the 3D model lab. Tap Add to favourites to keep a card handy. Favourites are separate from Pokémon you’ve caught.'],
 ['Grid Trek','Choose a square and find a Pokémon that fits both its row and column clues. Try to fill all nine squares in the daily puzzle.'],
 ['Save your progress','Your collection lives in this browser. Use Trainer Profile to back up your progress before switching devices or clearing browser data.']]
-const lessons=[
-['Choose a partner','You spotted a Water-type opponent that is weak to Grass. Which partner has the advantage?',['Fire','Grass','Water'],1,'Look for the type listed as the opponent’s weakness.','Grass has the advantage! Check weaknesses before choosing a partner.'],
-['Protect your partner','A hit worth 20 HP is coming. You have 3 agility. Which choice stops all the damage?',['Off','Defend · 1','Block · 2'],2,'Defend reduces the hit to 10 HP. Block stops all 20.','Blocked! You kept all 40 HP and spent 2 agility.'],
-['Choose a move','The opponent has 15 HP left. Pick a move that can finish this practice battle in one turn.',['Leaf strike · 18 HP','Quick tap · 8 HP'],0,'Choose a move that deals at least 15 damage.','The opponent is down to 0 HP. Now you can throw!'],
-['Make the catch','This wild Pokémon weighs 6 kg. Which throw gets a bonus for a light Pokémon?',['Straight','Overarm','Underarm'],2,'Underarm gets a bonus at 10 kg or less.','Practice catch complete! In a real encounter, even a good throw can miss.']];
 function btn(label,id,cls=''){return '<button type="button" data-go="'+id+'" class="'+cls+'">'+label+'</button>'}
 const row=(a,b)=>'<div class="pqRow">'+a+b+'</div>';
 let step=-1;
@@ -2396,29 +2397,81 @@ function screen(title,body,tag='HOW TO PLAY'){
 }
 function home(){
  step=-1;
- screen('Welcome to pokīquest!','<p>How would you like to learn?</p>'+btn('<i aria-hidden="true">☰</i><span><b>Read the manual</b>Find a rule or explore each game mode.</span><strong>›</strong>','manual','pqPick')+btn('<i aria-hidden="true">⚡</i><span><b>Play the tutorial</b>Practise a battle and catch in four steps.</span><strong>›</strong>','tutorial','pqPick')+row('<small>Reopen this anytime with How to Play.</small>',btn('Skip for now','close','pqPlain')))
+ screen('Welcome to pokīquest!','<p>How would you like to learn?</p>'+btn('<i aria-hidden="true">☰</i><span><b>Read the manual</b>Find a rule or explore each game mode.</span><strong>›</strong>','manual','pqPick')+btn('<i aria-hidden="true">⚡</i><span><b>Play the tutorial</b>Start with Grid Trek and learn all four modes.</span><strong>›</strong>','tutorial','pqPick')+row('<small>Reopen this anytime with How to Play.</small>',btn('Skip for now','close','pqPlain')))
 }
-function manual(){screen('Player manual',sections.map(([t,p],i)=>'<details '+(i?'':'open')+'><summary>'+t+'</summary><p>'+p+'</p></details>').join('')+row(btn('‹ Back','home'),btn('Try tutorial','tutorial','pqGo')))}
-function practice(i,solved=false){
- step=i;const [title,p,choices,right,hint,success]=lessons[i];
- const stats=i===1?'Partner · 40 / 40 HP · '+(solved?1:3)+' agility':i===2?'Opponent · '+(solved?0:15)+' / 15 HP':'';
- const track='<div class="pqTrack">'+lessons.map((_,n)=>'<span class="'+(n<=i?'done':'')+'"></span>').join('')+'</div>';
- const status=stats?'<div class="pqStats">'+stats+'<progress max="100" value="'+(i===2&&solved?0:100)+'"></progress></div>':'';
- const actions=solved?btn(i===3?'Finish tutorial':'Next step →','next','pqGo'):btn('Skip tutorial','close','pqPlain');
- screen(solved?(i===3?'You caught it!':'Good choice!'):title,track+status+'<p>'+(solved?success:p)+'</p>'+(solved?'':'<div class="pqOptions">'+choices.map((c,n)=>btn(c,'try'+n)).join('')+'</div><p id="pqHint" role="status"></p>')+row(btn('‹ Back',solved?'redo':i?'prev':'home'),actions)+'<small>Practice only · Your collection and throws stay unchanged.</small>','PRACTICE · '+(i+1)+' OF 4')
+const names=['Grid Trek','Catch ’Em','Pokémon Battle','Explore'];
+const chapters=[
+[
+['Find the crossing','Each square has two clues. Follow the Grass row across to the Basic column. Tap the square where they meet.',[],0,'Start at Grass on the left and move right to the first square.','That square needs a Grass type that hasn’t evolved yet.','grid'],
+['Match both clues','Choose a Basic Grass type. Ivysaur has already evolved, and Squirtle is a Water type.',['Ivysaur','Squirtle','Bulbasaur'],2,'Look for the Grass starter before it evolves.','Bulbasaur fits! In the real puzzle, tap a square and search for a matching form.'],
+['Fill another square','Now fill Grass × Evolved. Each form can appear only once in the nine squares.',['Bulbasaur','Ivysaur','Squirtle'],1,'Bulbasaur is already used. Choose its next evolution.','Two matches! Finish all nine in the daily game. A new puzzle arrives at local midnight.']
+],[
+['Choose your starter','Your region gives you a choice of starters. Pick any practice partner here. This won’t set your real starter.',['Bulbasaur','Charmander','Squirtle'],-1,'','Your partner is ready. Tap a wild Pokémon in the trail circle to begin an encounter.'],
+['Find a wild Pokémon','Tap the wild Pokémon in the circle. In Catch ’Em you can then choose a partner and start the battle.',['Wild · Pidgey'],0,'','You found Pidgey! Win the fight before throwing a ball.','trail'],
+['Protect your partner','Choose a defence before your move. Block costs 2 agility and stops the next hit. Defend costs 1 and halves it. Stop all 20 damage.',['Off','Defend · 1','Block · 2'],2,'Block prevents the whole hit.','You kept all 40 HP. Choose Off on a later turn to recover agility.','guard'],
+['Weaken the target','HP means health points. Bring the opponent’s 15 HP down to zero in one move.',['Strike · 18 HP','Tap · 8 HP'],0,'Pick the move that deals at least 15 damage.','Pidgey is ready to catch. Now the throw choices appear.','hp'],
+['Make a throw','Pidgey weighs less than 10 kg. Underarm gets a bonus for light targets. Try it now.',['Straight','Overarm','Underarm'],2,'Pick Underarm for a light target.','Practice catch complete! Compare percentages in real encounters. You get two throws normally and five for a Legendary.']
+],[
+['Choose your format','Quick Battle uses cooldowns for strong moves. Full Battle uses energy. Choose Full Battle to practise spending energy.',['Quick Battle','Full Battle'],1,'Choose the mode that uses energy.','Next, set the team size. For this practice match you need just one partner.'],
+['Build your team','In a real battle you pick from your collection. This Water opponent is weak to Grass. Pick a partner with that advantage.',['Fire · Charmander','Grass · Bulbasaur','Water · Squirtle'],1,'Look for the Grass partner.','Team ready! In the game, select Start battle when your team is full.'],
+['Power up','You have 1 energy and need 3 for your attack. Charge adds 2 energy. Choose your next action.',['Attack · costs 3','Charge · +2'],1,'You need more energy before attacking.','You now have 3 energy. You can afford your strongest move.','energy'],
+['Win the match','Your opponent has 15 HP left. Pick a move you can afford that finishes the match now.',['Tap · 8 HP · 1 energy','Leaf strike · 18 HP · 3 energy'],1,'Leaf strike deals enough damage and costs exactly 3 energy.','You won! In a team match, defeat every opposing Pokémon. Switch partners when you need a better matchup.','hp']
+],[
+['Find a Pokémon','Type Bulbasaur or 0001 in this practice search. Then open the matching card.',[],0,'Type Bulbasaur or 0001 to find the card.','You opened Bulbasaur. On the real Explore page, use the region and form filters to narrow your results.','search'],
+['Read a profile','Profiles show abilities, evolution paths and weaknesses. Where would you check which types are strong against Bulbasaur?',['Natural abilities','Type weaknesses','Evolution adventure'],1,'Look for Type weaknesses.','Fire, Ice, Flying and Psychic are strong against Bulbasaur. The 3D model lab lets you rotate its model.'],
+['Save a favourite','Tap the heart to bookmark this practice card. In the real game, use Favourites to find it again.',['♡ Add to favourites'],0,'','★ Bookmarked in practice! Favourites help you find cards. Catch ’Em adds partners to your playable collection.']
+]];
+let chapter=0,solved=false;
+function manual(i=0){
+ chapter=i;
+ const order=[[6],[0,1,2,7],[3,4],[5]][i];
+ screen(names[i],'<p>Choose a topic or practise this mode.</p>'+order.map((j,n)=>'<details '+(n?'':'open')+'><summary>'+sections[j][0]+'</summary><p>'+sections[j][1]+'</p></details>').join('')+row(btn('All modes','manual'),btn('Practise this mode','start'+i,'pqGo'))+row(btn('‹ Home','home','pqPlain'),i<3?btn('Next · '+names[i+1],'read'+(i+1)):' '),'MANUAL · '+(i+1)+' OF 4')
+}
+function menu(read){
+ screen(read?'Player manual':'Choose a lesson','<p>'+ (read?'Select a mode to read its rules.':'Start with Grid Trek or jump to a lesson.')+'</p>'+names.map((name,i)=>btn('<i aria-hidden="true">0'+(i+1)+'</i><span><b>'+name+'</b>'+chapters[i].length+' practice steps</span><strong>›</strong>',(read?'read':'start')+i,'pqPick')).join('')+btn('‹ Back','home'))
+}
+function lesson(c,i,done=false){
+ chapter=c;step=i;solved=done;
+ const tasks=chapters[c], [title,p,choices,right,hint,success,kind]=tasks[i],last=i===tasks.length-1;
+ let body='<div class="pqTrack">'+tasks.map((_,n)=>'<span class="'+(n<=i?'done':'')+'"></span>').join('')+'</div><p>'+(done?success:p)+'</p>';
+ if(kind==='guard'||kind==='hp'||kind==='energy'){
+ const [label,value,max]=kind==='guard'?['Agility',done?1:3,3]:kind==='energy'?['Energy',done?3:1,5]:['Opponent HP',done?0:15,15];
+ body+='<div class="pqStats">'+label+' · '+value+' / '+max+'<progress value="'+value+'" max="'+max+'"></progress></div>'
+ }
+ if(!done){
+ const options=choices.map((v,n)=>btn(v,'try'+n)).join('');
+ if(kind==='grid')body+='<div class="pqGrid"><b>✦</b><b>Basic</b><b>Evolved</b><b>Grass</b>'+btn('A','try0')+btn('B','try1')+'<b>Water</b>'+btn('C','try2')+btn('D','try3')+'</div>';
+ else if(kind==='search')body+='<label for="pqFind">Name or number</label><input id="pqFind" type="search" placeholder="Find a Pokémon…" autocomplete="off"><div id="pqResults"></div>';
+ else body+='<div class="'+(kind==='trail'?'pqTrail':'pqOptions')+'">'+options+'</div>';
+ body+='<p id="pqHint" role="status"></p>'
+ }
+ const next=last?(c===3?'Finish tutorial':'Next · '+names[c+1]):'Next step →';
+ body+=row(btn('‹ Back',done?'redo':i?'prev':'lessons'),done?btn(next,'next','pqGo'):btn('All lessons','lessons','pqPlain'))+'<small>Step '+(i+1)+' of '+tasks.length+' · Practice only. Your game stays unchanged.</small>';
+ screen(done?(last?names[c]+' complete!':'Good choice!'):title,body,'LESSON '+(c+1)+' OF 4 · '+names[c]);
+ if(kind==='search'&&!done){
+ const input=panel.querySelector('#pqFind');
+ input.addEventListener('input',()=>{const q=input.value.trim().toLowerCase().replace(/^#/,'');
+ panel.querySelector('#pqResults').innerHTML=!q?'':('bulbasaur'.includes(q)||'0001'.includes(q))?btn('#0001 · Bulbasaur','try0','pqGo'):'Try Bulbasaur or 0001.'})
+ }
 }
 panel.addEventListener('click',e=>{
  const target=e.target.closest('button[data-go]');if(!target)return;
  const id=target.dataset.go;
  if(id==='close')panel.close();
  else if(id==='home')home();
- else if(id==='manual')manual();
- else if(id==='tutorial')practice(0);
- else if(id==='prev')practice(step-1);
- else if(id==='redo')practice(step);
- else if(id==='next'){if(step<3)practice(step+1);else screen('Ready to play!','<p>Open Catch ’Em to start your adventure, or return to the page you were on.</p>'+row(btn('Return to game','close'),btn('Open Catch ’Em','catch','pqGo'))+btn('Read the manual','manual','pqPlain'))}
- else if(id==='catch'){panel.close();openCatch()}
- else if(id.startsWith('try')){if(+id.slice(3)===lessons[step][3])practice(step,true);else panel.querySelector('#pqHint').textContent=lessons[step][4]+' Try again.'}
+ else if(id==='manual'||id==='lessons')menu(id==='manual');
+ else if(id.startsWith('read'))manual(+id.slice(4));
+ else if(id.startsWith('start'))lesson(+id.slice(5),0);
+ else if(id==='tutorial')lesson(0,0);
+ else if(id==='prev')lesson(chapter,step-1);
+ else if(id==='redo')lesson(chapter,step);
+ else if(id==='next'&&solved){
+ if(step+1<chapters[chapter].length)lesson(chapter,step+1);
+ else if(chapter<3)lesson(chapter+1,0);
+ else screen('Ready to play!','<p>Pick a mode to play for real or return to your game.</p><div class="pqOptions">'+names.map((n,i)=>btn(n,'play'+i)).join('')+'</div>'+row(btn('Repeat a lesson','lessons'),btn('Return to game','close','pqGo')))
+ }
+ else if(id.startsWith('play')){panel.close();[()=>hunt(),()=>openCatch(),()=>openBattle(),()=>showCatalog()][+id.slice(4)]()}
+ else if(id.startsWith('try')&&!solved){const t=chapters[chapter][step];if(t[3]===-1||+id.slice(3)===t[3])lesson(chapter,step,true);else panel.querySelector('#pqHint').textContent=t[4]+' Try again.'}
 });
 panel.addEventListener('close',()=>{try{localStorage.setItem(key,'seen')}catch{}});
 document.getElementById('pqLaunch').addEventListener('click',home);
