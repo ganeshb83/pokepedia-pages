@@ -859,7 +859,15 @@ function creaturePose(k,t,mode){
    for(const side of [-1,1]){
     const base=[x-.15*r,y+tilt+.39*r,z+side*.49*r];
     smooth(base,[.31*r,.24*r,.28*r],main);
-    spike(base,[x-.27*r,y+tilt+1.23*r,z+side*.81*r],.33*r,main);
+    if(k==='bulbasaur'){
+     spike(base,[x-.21*r,y+tilt+1.01*r,z+side*.71*r],.38*r,main);
+     smooth([x-.19*r,y+tilt+.78*r,z+side*.63*r],[.165*r,.2*r,.16*r],main);
+    }else spike(base,[x-.27*r,y+tilt+1.23*r,z+side*.81*r],.33*r,main);
+    if(k==='ivysaur'){
+     const inner=(u,v,w)=>[x+r*u,y+tilt+r*v,z+side*r*w];
+     const panel=[inner(.095,.69,.49),inner(.075,.69,.74),inner(-.116,1.06,.755)];
+     tri(side>0?panel:panel.reverse(),'#101015');
+    }
    }
   }else if(style.anatomy==='ears'){for(const sign of [-1,1]){const base=[x-r*.31,y+r*.50+tilt,z+sign*r*.51],tip=[x-r*(.53+style.markings*.12),y+r*(1.36+style.stage*.10)+tilt,z+sign*r*.78];spike(base,tip,r*.28,main);spike(vAdd(base,[r*.075,r*.06,sign*r*.025]),vAdd(tip,[r*.04,-r*.12,0]),r*.14,pale)}}
   else if(style.anatomy==='crest'||style.anatomy==='plume'){for(let i=0;i<2+Math.min(2,style.stage);i++){const bx=x-r*i*.30,by=y+r*.60+tilt;spike([bx,by,z],[bx-r*(.30+.08*i),by+r*(.45+.10*(style.variant%3)),z+r*.08],r*.14,i%2?main:accent)}}
@@ -1092,8 +1100,26 @@ function creaturePose(k,t,mode){
   ell([-.09,y,0],plan.body,main);ell([.55,y+.14,0],[.32,.32,.36],main);head(.79,y+.20,0,plan.head);
   for(const sign of [-1,1]){limb([.39,y-.14,sign*plan.body[2]*.69],sign*Math.PI/2,.32,.29,.17,true);limb([-.64,y-.11,sign*plan.body[2]*.72],sign*Math.PI/2+Math.PI,.32,.30,.20)}
   group('foliage',()=>{link(stem,crown,.18,dark);smooth(stem,[.31,.17,.27],dark);for(let i=0;i<plan.leaves;i++){const a=i*Math.PI*2/plan.leaves+.22,root=[stem[0]+Math.cos(a)*.12,stem[1]+.075,Math.sin(a)*.12],length=plan.leafLength*(.87+.13*Math.sin(i*4+1)),rise=(giant?-.38:mega?.06:.13)+.07*Math.sin(t*6+i);botanicalBlade(root,a,length,length*.24,rise,giant?.21:.13,i%2?'#43ad79':'#86c758','#266b55')}if(giant||mega)for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.6;botanicalBlade([crown[0],crown[1]-.15,0],a,plan.leafLength*.76,plan.leafLength*.19,-.24,.16,'#39b095','#28705a')}});
-  group('bloom',()=>{if(bud){
-   const bulb=k==='bulbasaur',r=bulb?.39:.33;
+  group('bloom',()=>{if(k==='bulbasaur'){
+   // Six folded tepals share one tip. The raised edge of each overlaps its neighbour.
+   const profile=[[-.17,0],[-.12,.235],[-.025,.35],[.11,.405],[.23,.38],[.36,.31],[.49,.213],[.61,.125],[.72,.058],[.80,0]];
+   for(let petal=0;petal<6;petal++){
+    const base=petal%2?'#69ad43':'#81c34d';
+    function budPoint(i,j){
+     const [h,r]=profile[i],u=j/6,v=(h+.17)/.97;
+     const angle=(petal+u*1.066)*Math.PI/3+.42*v;
+     const radius=r*(.89+.125*Math.sin(Math.PI*u)+.065*u);
+     return [crown[0]-.085*v*v+radius*Math.cos(angle),crownY+h,radius*Math.sin(angle)];
+    }
+    for(let i=0;i<profile.length-1;i++)for(let j=0;j<6;j++){
+     const a=budPoint(i,j),b=budPoint(i+1,j),c=budPoint(i+1,j+1),d=budPoint(i,j+1);
+     const col=j===0?'#438239':j===5?'#99d45b':blendHex(base,'#b4df64',i*.032);
+     if(i<profile.length-2)tri([a,b,c],col);
+     if(i>0)tri([a,c,d],col);
+    }
+   }
+  }else if(bud){
+   const r=.33;
    for(let i=0;i<6;i++){
     const a=Math.PI*i/3;
     smooth([crown[0]+r*.42*Math.cos(a),crownY+.15,r*.42*Math.sin(a)],[r*.68,.33,r*.68],blendHex(plan.bloomColor,'#234936',i%2?.13:0));
@@ -1254,7 +1280,29 @@ function creaturePose(k,t,mode){
   else tail([-.48,y-.20,0],.95);
   if(kind==='dragon')for(const z of [-.29,.29])wing([-.19,y+.38,z],Math.sign(z),1.3);
  }
+ if(mode==='roll')tuckPose(shapes,t);
  return shapes
+}
+function rollEase(v){const u=clamp01(v);return u*u*(3-2*u)}
+function tuckPose(shapes,t){
+ const fold=rollEase(t/.22)*(1-rollEase((t-.69)/.19));
+ const crouch=rollEase(t/.11)*(1-rollEase((t-.11)/.13))+.65*rollEase((t-.66)/.09)*(1-rollEase((t-.75)/.16));
+ if(!fold&&!crouch)return;
+ for(const sh of shapes){
+  const leg=sh.part==='legs',head=['face','eyes','antennae','horns'].includes(sh.part);
+  const wing=['arms','wings','wingVeins'].includes(sh.part),tail=['tail','flame','stinger','vines'].includes(sh.part);
+  function bend([x,y,z]){
+   const low=rollEase((.85-y)/.72),reach=rollEase((Math.abs(z)-.16)/.88);
+   let X=x*(1-.075*fold),Y=y-.16*crouch*(1-low)+(.9-y)*.16*fold,Z=z*(1-.09*fold);
+   if(leg){X*=1-.43*low*fold;Y+=low*(.34*fold+.14*crouch);Z*=1-.38*low*fold}
+   if(head){X-=.12*fold;Y-=fold*(.14+.17*x)}
+   if(wing){Z*=1-.58*reach*fold;Y+=(.81-Y)*reach*.56*fold;X*=1-.32*fold}
+   if(tail){const q=rollEase((-x-.28)/1.1)*fold;X+=(-.36-X)*q*.72;Y+=(.55-Y)*q*.65;Z+=q*.24}
+   return [X,Y,Z]
+  }
+  if(sh.pts)sh.pts=sh.pts.map(bend);
+  for(const field of ['p','a','b'])if(sh[field])sh[field]=bend(sh[field]);
+ }
 }
 function makeSphereMesh(){
  const data=[],n=18,m=12;
@@ -1541,9 +1589,8 @@ function orbitCamera(yaw,elevation,zoom,w,h,focus='arena'){
 // Stable orthographic fit for comparison: use actual generated geometry, not the reference image.
 const studioBoundsCache=new Map();
 function arenaPose(key,t,mode){
- const shapes=creaturePose(key,t,mode);
- if(mode!=='roll')return shapes;
- const phase=clamp01((t-.24)/.62);
+ if(mode!=='roll')return creaturePose(key,t,mode);
+ const phase=clamp01((t-.24)/.62),shapes=creaturePose(key,phase,mode);
  for(const sh of shapes){
   if(sh.pts)sh.pts=sh.pts.map(p=>sideRoll(p,phase));
   for(const field of ['a','b','p'])if(sh[field])sh[field]=sideRoll(sh[field],phase);
@@ -1555,8 +1602,8 @@ function arenaPose(key,t,mode){
  return shapes;
 }
 function sideRoll([x,y,z],t,normal=false){
- const q=Math.min(1,t/.72),a=2*Math.PI*q*q*(3-2*q),c=Math.cos(a),s=Math.sin(a);
- const pivot=normal?0:.95,u=Math.max(0,(t-.72)/.28);
+ const q=rollEase((t-.12)/.61),a=2*Math.PI*q,c=Math.cos(a),s=Math.sin(a);
+ const pivot=normal?0:.95,u=clamp01((t-.78)/.22);
  const drift=normal?0:.8*(a/(2*Math.PI)-u*u*(3-2*u));
  return [x,pivot+(y-pivot)*c-z*s+(normal?0:.06*(1-c)),(y-pivot)*s+z*c+drift];
 }
@@ -1707,7 +1754,7 @@ function orbitDialogMarkup(modelKey=null){
  const comparison=!!modelKey,stage='<div class="orbit-stage"><canvas id="orbit-canvas" tabindex="0" aria-label="'+(comparison?'3D creature model':'3D stadium')+', drag or use arrow keys to orbit"></canvas><span class="orbit-hint">Drag to spin · use sliders to inspect</span></div>';
  return '<div class="orbit-head"><div><h2>'+(comparison?D[modelKey].name+' · 3D Model Lab':'360° stadium view')+'</h2><p id="orbit-subtitle"></p></div><button class="battle-quiet" onclick="closeStadiumOrbit()" aria-label="Close model viewer">✕ Close</button></div>'+
  (comparison?'<div class="orbit-comparison"><section class="orbit-panel orbit-reference" aria-label="Reference illustration"><div class="orbit-panel-head">Reference artwork</div>'+art(D[modelKey])+'</section><section class="orbit-panel"><div class="orbit-panel-head">Interactive 3D model <span class="orbit-model-label">Original prototype</span></div>'+stage+'</section></div>':stage)+
- '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture · animated</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option><option value="104">Ultra fine · 104 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / side roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Choose an animation at any block detail level. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
+ '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture · animated</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option><option value="104">Ultra fine · 104 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / tuck &amp; side roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Choose an animation at any block detail level. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
 function setOrbitDisplay(v){if(!orbitSession?.modelKey||!['smooth','blocks'].includes(v))return;orbitSession.display=v;if(v==='blocks'){orbitFocus='studio'}syncOrbitControls();drawOrbit()}
 function setOrbitDensity(v){if(!orbitSession?.modelKey||![36,56,72,104].includes(v))return;orbitSession.density=v;drawOrbit()}
 function setOrbitPart(v){const session=orbitSession;if(!session?.modelKey||orbitFocus!=='studio'||v!=='all'&&!modelComponentList(session.modelKey).includes(v))return;session.part=v;orbitZoom=1;syncOrbitControls();drawOrbit()}
