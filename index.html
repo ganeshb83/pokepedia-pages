@@ -792,7 +792,7 @@ const modelPartsCache=new Map();
 function modelComponentList(k){if(!Object.hasOwn(D,k))return [];if(modelPartsCache.has(k))return modelPartsCache.get(k);const present=new Set(creaturePose(k,.24,'idle').map(s=>s.part||'body')),parts=Object.keys(modelPartLabels).filter(p=>present.has(p));modelPartsCache.set(k,parts);return parts}
 function componentShapes(shapes,part='all'){return part==='all'?shapes:shapes.filter(s=>(s.part||'body')===part)}
 function creaturePose(k,t,mode){
- const style={...modelTheme(k)};if(k==='bulbasaur'||k==='ivysaur')Object.assign(style,{main:k==='bulbasaur'?'#83daca':'#53b7c8',dark:'#216963',pattern:'patches',count:4});const {kind,main,pale,dark,accent}=style,shapes=[],flight=mode.startsWith('fly'),walking=mode.includes('walk')||mode==='roll',striking=mode.includes('strike'),breath=mode==='breath',idle=mode==='idle';
+ const style={...modelTheme(k)};if(k==='bulbasaur'||k==='ivysaur')Object.assign(style,{main:k==='bulbasaur'?'#60bd98':'#53b7c8',dark:'#216963',pattern:'patches',count:4});const {kind,main,pale,dark,accent}=style,shapes=[],flight=mode.startsWith('fly'),walking=mode.includes('walk'),striking=mode.includes('strike'),breath=mode==='breath',idle=mode==='idle';
  const stepPhase=t*2*Math.PI*(idle?1:4),strike=striking?Math.exp(-Math.pow((t-.57)/.18,2)):0,open=breath?Math.pow(Math.sin(Math.PI*t),2):strike*.45,flap=flight?Math.sin(t*Math.PI*10):idle?Math.sin(t*Math.PI*2)*.20:0;
  const bounce=walking?Math.abs(Math.sin(stepPhase))*.075:Math.sin(t*Math.PI*2)*.025,scale=style.large?1.05:.88;
  const dims=[style.stretch,1,style.width],point=p=>p.map((v,i)=>v*scale*dims[i]);
@@ -830,6 +830,21 @@ function creaturePose(k,t,mode){
    const kick=front?strike*.48:0;
    const knee=[hip[0]-.18+walk*.22+kick*.2,hip[1]-upper+lift*.42,hip[2]+.02];
    const foot=[hip[0]+walk*.36+kick,Math.max(.12,hip[1]-upper-lower+lift),hip[2]+(front?.05:0)];
+   if(k==='bulbasaur'||k==='ivysaur'){
+    const side=Math.sign(hip[2]),paw=[foot[0],foot[1],hip[2]+side*.035];
+    const joint=[hip[0]+(front?-.03:-.08)+walk*.19+kick*.4,knee[1],paw[2]];
+    link(hip,joint,r*1.08,main);
+    smooth(joint,[r*1.15,r*1.28,r*1.07],main);
+    link(joint,paw,r*.94,main);
+    smooth(paw,[r*1.32,r*.64,r*1.02],main);
+    smooth(vAdd(joint,[r*.23,r*.22,side*r*.99]),[r*.39,r*.34,r*.105],dark);
+    smooth(vAdd(joint,[-r*.36,-r*.3,side*r*.95]),[r*.23,r*.2,r*.09],dark);
+    for(let j=-1;j<=1;j++){
+     const toe=vAdd(paw,[r*(1.19-.18*Math.abs(j)),-r*.21,j*r*.55]);
+     smooth(toe,[r*.23,r*.155,r*.155],'#ffffff');
+    }
+    return;
+   }
    link(hip,knee,r,main);ell(knee,[r,r,r],main);link(knee,foot,r*.76,dark);ell(foot,[r*1.45,r*.52,r*.94],main);for(let j=-1;j<=1;j++)ell([foot[0]+r*1.12,foot[1]-.015,foot[2]+j*r*.55],[r*.45,r*.23,r*.21],pale);
  })}
  function arm(shoulder,phase){return group('arms',()=>{const w=walking?Math.sin(stepPhase+phase)*.26:0,reach=strike*.62;
@@ -840,7 +855,13 @@ function creaturePose(k,t,mode){
  function head(x,y,z,r,beak=false){return group('face',()=>{
   const tilt=open*.06,rx=r*(style.anatomy==='ears'?1.06:beak?.88:1.10),ry=r*(style.anatomy==='ears'?.81:.77),rz=r*.84;ell([x,y+tilt,z],[rx,ry,rz],main);
   // Broad animal anatomy cues are distinct original crest / ear designs, not traced silhouettes.
-  if(style.anatomy==='ears'){for(const sign of [-1,1]){const base=[x-r*.31,y+r*.50+tilt,z+sign*r*.51],tip=[x-r*(.53+style.markings*.12),y+r*(1.36+style.stage*.10)+tilt,z+sign*r*.78];spike(base,tip,r*.28,main);spike(vAdd(base,[r*.075,r*.06,sign*r*.025]),vAdd(tip,[r*.04,-r*.12,0]),r*.14,pale)}}
+  if(k==='bulbasaur'||k==='ivysaur'){
+   for(const side of [-1,1]){
+    const base=[x-.15*r,y+tilt+.39*r,z+side*.49*r];
+    smooth(base,[.31*r,.24*r,.28*r],main);
+    spike(base,[x-.27*r,y+tilt+1.23*r,z+side*.81*r],.33*r,main);
+   }
+  }else if(style.anatomy==='ears'){for(const sign of [-1,1]){const base=[x-r*.31,y+r*.50+tilt,z+sign*r*.51],tip=[x-r*(.53+style.markings*.12),y+r*(1.36+style.stage*.10)+tilt,z+sign*r*.78];spike(base,tip,r*.28,main);spike(vAdd(base,[r*.075,r*.06,sign*r*.025]),vAdd(tip,[r*.04,-r*.12,0]),r*.14,pale)}}
   else if(style.anatomy==='crest'||style.anatomy==='plume'){for(let i=0;i<2+Math.min(2,style.stage);i++){const bx=x-r*i*.30,by=y+r*.60+tilt;spike([bx,by,z],[bx-r*(.30+.08*i),by+r*(.45+.10*(style.variant%3)),z+r*.08],r*.14,i%2?main:accent)}}
 
   // The lower jaw pivots independently below the upper muzzle.
@@ -848,6 +869,20 @@ function creaturePose(k,t,mode){
   ell(upper,[r*.65,r*.31,r*.55],beak?accent:pale);
   if(open>.03)ell([x+r*.65,y-r*.34-open*r*.24+tilt,z],[r*.43,r*(.10+open*.25),r*.40],'#302729');
   link(hinge,lower,r*.19,beak?accent:pale);ell(lower,[r*.45,r*.17,r*.44],beak?accent:pale);
+  if(k==='bulbasaur'||k==='ivysaur'){
+   for(const side of [-1,1]){
+    if(k==='ivysaur'){
+     const root=[x+1.14*r,y+tilt-.24*r,z+side*.32*r];
+     spike(root,vAdd(root,[r*.03,-r*.32,0]),r*.107,'#fffdf6');
+    }
+    const eye=(dx,dy,dz,w,h,d,color)=>smooth([x+r*dx,y+tilt+r*dy,z+side*r*dz],[w*r,h*r,d*r],color);
+    eye(.70,.15,.60,.23,.29,.18,'#fffaf2');
+    eye(.78,.15,.65,.19,.25,.15,'#d8253e');
+    eye(.88,.14,.72,.068,.155,.055,'#671526');
+    eye(.89,.29,.70,.046,.052,.044,'#ffffff');
+   }
+   return;
+  }
   for(const sign of [-1,1]){ell([x+r*.27,y+r*.16+tilt,z+sign*r*.82],[r*.14,r*.17,r*.09],dark);ell([x+r*.29,y+r*.17+tilt,z+sign*r*.87],[r*.10,r*.13,r*.085],style.iris);ell([x+r*.31,y+r*.17+tilt,z+sign*r*.93],[r*.062,r*.095,r*.044],'#14191d');ell([x+r*.33,y+r*.21+tilt,z+sign*r*.96],[r*.032,r*.037,r*.028],'#f7f2d9')}
  })}
  function tail(start,length=.95){return group('tail',()=>{let a=start;for(let i=1;i<=5;i++){const b=[start[0]-length*i/5,start[1]+Math.sin(i*.65+t*5)*.12-i*.04,start[2]+Math.sin(i*.7+t*6)*.17];link(a,b,.17*(1-i*.13),main);a=b}})}
@@ -1281,7 +1316,7 @@ let creatureLoop=false;
 function mountArenaAvatars(getFighter=fighter){
  disposeAvatars();mountArenaScenery();if(arenaGraphics==='licensed'){mountLicensedAvatars(getFighter);return}if(arenaGraphics!=='anatomy'||typeof requestAnimationFrame!=='function'||!document.querySelector)return;
  for(let side=0;side<2;side++)mountCreature(document.querySelector('.arena-side-'+side+' .artbox'),getFighter(side).key,side);
- if(creatureLoop)return;creatureLoop=true;let last=0;function frame(ts){if(!liveAvatars.size){creatureLoop=false;return}if(ts-last>=33){last=ts;for(const [box,a] of liveAvatars){if(!box.isConnected){a.renderer.dispose();liveAvatars.delete(box);continue}if(!a.manual){a.p=(ts/2000)%1;a.mode='idle'}a.renderer.draw(creaturePose(a.k,a.p,a.mode),battleNightAmount())}}requestAnimationFrame(frame)}requestAnimationFrame(frame)
+ if(creatureLoop)return;creatureLoop=true;let last=0;function frame(ts){if(!liveAvatars.size){creatureLoop=false;return}if(ts-last>=33){last=ts;for(const [box,a] of liveAvatars){if(!box.isConnected){a.renderer.dispose();liveAvatars.delete(box);continue}if(!a.manual){a.p=(ts/2000)%1;a.mode='idle'}a.renderer.draw(arenaPose(a.k,a.p,a.mode),battleNightAmount())}}requestAnimationFrame(frame)}requestAnimationFrame(frame)
 }
 function activateRig(box,k,side,move){const imported=licensedAvatars.get(box);if(imported){imported.manual=true;imported.move=move;return{draw(p,mode){imported.p=p;imported.mode=mode},release(){imported.manual=false;imported.mode='idle';imported.move=null}}}const a=liveAvatars.get(box);if(a){a.manual=true;return{draw(p,mode){a.p=p;a.mode=mode},release(){a.manual=false;a.mode='idle'}}}return activateIllustrationRig(box,k,side)}
 function chooseArenaGraphics(mode){if(!['licensed','anatomy','illustrated'].includes(mode)||battleMatch?.animating)return;arenaGraphics=mode;if(page==='battle'&&battleMatch)renderBattle();else renderBattleSetup()}
@@ -1435,7 +1470,7 @@ function defensePose(t,def,dx,dy){
  if(def.choice==='roll'||def.choice==='air'){
   const successful=def.evaded,dist=successful?56:22;
   if(def.choice==='air')return{x:sign*dist*.7*wave,y:-dist*1.7*wave,angle:sign*12*wave,sx:1,sy:1};
-  return{x:-sign*dist*wave,y:dist*.31*wave,angle:sign*360*smooth(phase),sx:1-.13*wave,sy:1-.13*wave};
+  return{x:-sign*dist*wave,y:dist*.31*wave,angle:0,sx:1-.13*wave,sy:1-.13*wave};
  }
  if(def.countered)return{x:-sign*24*wave,y:0,angle:-sign*8*wave,sx:1+.06*wave,sy:1-.045*wave};
  return {x:0,y:0,angle:0,sx:1,sy:1};
@@ -1505,6 +1540,26 @@ function orbitCamera(yaw,elevation,zoom,w,h,focus='arena'){
 }
 // Stable orthographic fit for comparison: use actual generated geometry, not the reference image.
 const studioBoundsCache=new Map();
+function arenaPose(key,t,mode){
+ const shapes=creaturePose(key,t,mode);
+ if(mode!=='roll')return shapes;
+ const phase=clamp01((t-.24)/.62);
+ for(const sh of shapes){
+  if(sh.pts)sh.pts=sh.pts.map(p=>sideRoll(p,phase));
+  for(const field of ['a','b','p'])if(sh[field])sh[field]=sideRoll(sh[field],phase);
+  if(sh.type==='ell'){
+   const [x,y,z]=sh.r,[,c,s]=sideRoll([0,1,0],phase,true);
+   sh.r=[x,Math.hypot(y*c,z*s),Math.hypot(y*s,z*c)];
+  }
+ }
+ return shapes;
+}
+function sideRoll([x,y,z],t,normal=false){
+ const q=Math.min(1,t/.72),a=2*Math.PI*q*q*(3-2*q),c=Math.cos(a),s=Math.sin(a);
+ const pivot=normal?0:.95,u=Math.max(0,(t-.72)/.28);
+ const drift=normal?0:.8*(a/(2*Math.PI)-u*u*(3-2*u));
+ return [x,pivot+(y-pivot)*c-z*s+(normal?0:.06*(1-c)),(y-pivot)*s+z*c+drift];
+}
 function studioModelBounds(key,mode,part='all'){
  const cacheKey=key+'|'+mode+'|'+part;if(studioBoundsCache.has(cacheKey))return studioBoundsCache.get(cacheKey);
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -1514,7 +1569,7 @@ function studioModelBounds(key,mode,part='all'){
   else if(shape.type==='ell')include(shape.p,shape.r);
   else{const r=Array(3).fill(shape.r*1.25);include(shape.a,r);include(shape.b,r)}
  }
- if(mode==='roll'){const radius=Math.hypot(Math.max(Math.abs(min[0]),Math.abs(max[0])),Math.max(Math.abs(min[1]-.95),Math.abs(max[1]-.95)));min[0]=-radius;max[0]=radius;min[1]=.95-radius;max[1]=.95+radius+.23}
+ if(mode==='roll'){const radius=Math.hypot(Math.max(Math.abs(min[2]),Math.abs(max[2])),Math.max(Math.abs(min[1]-.95),Math.abs(max[1]-.95)));min[2]=-radius;max[2]=radius+.8;min[1]=.95-radius;max[1]=.95+radius+.12}
  if(!min.every(Number.isFinite)||!max.every(Number.isFinite))return studioModelBounds(key,mode,'all');const bounds={min,max,center:min.map((p,i)=>(p+max[i])/2)};
  if(studioBoundsCache.size>=100)studioBoundsCache.clear();studioBoundsCache.set(cacheKey,bounds);return bounds
 }
@@ -1557,15 +1612,15 @@ function drawBlockSculpture(ctx,w,h,key,part,density,yaw,elevation,zoom){
  const id=[w,h,key,part,density,yaw,elevation,zoom,mode,reduced].join('|');
  // Cache one cycle at a fixed camera. Advance one pose per render during warmup.
  if(orbitSession.frameKey!==id){orbitSession.frameKey=id;orbitSession.frames=[];orbitSession.frame=0}
- const frames=orbitSession.frames,n=reduced?1:24,i=orbitSession.frame++%n,t=i/n;
+ const frames=orbitSession.frames,n=reduced?1:mode==='walk'?36:24,i=orbitSession.frame++%n,t=i/n;
  if(frames[i]){ctx.drawImage(frames[i].image,0,0,w,h);return frames[i]}
  const mesh=buildBlockSculpture(key,part,density,t,mode),camera=studioCamera(yaw,elevation,zoom,w,h,studioModelBounds(key,mode,part)),angle=mode==='roll'?2*Math.PI*t:0,
- rotate=([x,y,z],pivot=0)=>angle?[x*Math.cos(angle)-(y-pivot)*Math.sin(angle),pivot+x*Math.sin(angle)+(y-pivot)*Math.cos(angle),z]:[x,y,z],
+ rotate=(p,pivot=0)=>sideRoll(p,t,!pivot),
  light=vUnit([-.45,.83,.65]),gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,'#f8fafc');gradient.addColorStop(1,'#dce6ef');ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
  if(angle)for(const f of mesh.faces){f.normal=rotate(f.normal);f.center=rotate(f.center,.95);f.pts=f.pts.map(p=>rotate(p,.95))}
  const view=mesh.faces.filter(f=>vDot(f.normal,camera.dir)>0).map(f=>({f,depth:vDot(f.center,camera.dir)})).sort((a,b)=>a.depth-b.depth);
  for(const {f} of view){const col=orbitShade(f.color,.73+.27*Math.abs(vDot(light,f.normal))),pts=f.pts.map(camera.project);ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=.55;ctx.stroke()}
- const image=document.createElement('canvas'),scale=Math.min(1,Math.sqrt(640000/(w*h)));
+ const image=document.createElement('canvas'),scale=Math.min(1,Math.sqrt(640000*24/(n*w*h)));
  image.width=Math.ceil(w*scale);image.height=Math.ceil(h*scale);image.getContext('2d').drawImage(ctx.canvas,0,0,image.width,image.height);
  return frames[i]={image,cells:mesh.cells}
 }
@@ -1621,7 +1676,7 @@ function orbitScene(ctx,w,h,stadium,yaw,elevation,zoom,night,time,participants,i
  }
  // Original articulated geometry for both selected roster entries.
  function creature(key,side){
-  const x=positions[side],turn=side===0?0:Math.PI,c=Math.cos(turn),s=Math.sin(turn),mode=orbitMotion==='fly'&&!fusionCapabilities(key).some(v=>v.id==='flight')?'idle':orbitMotion,roll=mode==='roll'?time*Math.PI*2:0,rc=Math.cos(roll),rs=Math.sin(roll),tf=p=>{const px=mode==='roll'?p[0]*rc-(p[1]-.95)*rs:p[0],py=mode==='roll'?.95+p[0]*rs+(p[1]-.95)*rc+.22*Math.sin(time*Math.PI):p[1];return studio?[px,py,p[2]]:[x+.77*(px*c+p[2]*s),.18+.77*py,.77*(-px*s+p[2]*c)]};
+  const x=positions[side],turn=side===0?0:Math.PI,c=Math.cos(turn),s=Math.sin(turn),mode=orbitMotion==='fly'&&!fusionCapabilities(key).some(v=>v.id==='flight')?'idle':orbitMotion,tf=p=>{const [px,py,pz]=mode==='roll'?sideRoll(p,time):p;return studio?[px,py,pz]:[x+.77*(px*c+pz*s),.18+.77*py,.77*(-px*s+pz*c)]};
   const shapes=studio?componentShapes(creaturePose(key,time,mode),part):creaturePose(key,time,mode);
   for(const shape of shapes){
    if(shape.type==='tri'){poly(shape.pts.map(tf),shape.color);continue}
@@ -1652,7 +1707,7 @@ function orbitDialogMarkup(modelKey=null){
  const comparison=!!modelKey,stage='<div class="orbit-stage"><canvas id="orbit-canvas" tabindex="0" aria-label="'+(comparison?'3D creature model':'3D stadium')+', drag or use arrow keys to orbit"></canvas><span class="orbit-hint">Drag to spin · use sliders to inspect</span></div>';
  return '<div class="orbit-head"><div><h2>'+(comparison?D[modelKey].name+' · 3D Model Lab':'360° stadium view')+'</h2><p id="orbit-subtitle"></p></div><button class="battle-quiet" onclick="closeStadiumOrbit()" aria-label="Close model viewer">✕ Close</button></div>'+
  (comparison?'<div class="orbit-comparison"><section class="orbit-panel orbit-reference" aria-label="Reference illustration"><div class="orbit-panel-head">Reference artwork</div>'+art(D[modelKey])+'</section><section class="orbit-panel"><div class="orbit-panel-head">Interactive 3D model <span class="orbit-model-label">Original prototype</span></div>'+stage+'</section></div>':stage)+
- '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture · animated</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option><option value="104">Ultra fine · 104 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Choose an animation at any block detail level. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
+ '<div class="orbit-controls"><label>View<select id="orbit-focus" onchange="setOrbitFocus(this.value)">'+(comparison?'<option value="studio">Model studio</option><option value="you">Stadium close-up</option><option value="arena">Whole stadium</option>':'<option value="arena">Whole stadium</option><option value="you">Your Pokémon</option><option value="bot">Challenger Pokémon</option>')+'</select></label><label>Camera angle <b id="orbit-degrees">28°</b><input id="orbit-yaw" type="range" min="0" max="360" value="28" oninput="setOrbitYaw(Number(this.value))"></label><label>Camera height <input id="orbit-elevation" type="range" min="12" max="75" value="30" oninput="setOrbitElevation(Number(this.value))"></label><label>Zoom <input id="orbit-zoom" type="range" min="0.8" max="1.5" step=".05" value="1" oninput="setOrbitZoom(Number(this.value))"></label><button class="battle-quiet" onclick="resetOrbitCamera()">Reset camera</button></div><div class="orbit-motion-row">'+(comparison?'<label>Model parts <select id="orbit-part" onchange="setOrbitPart(this.value)" aria-label="Model parts"><option value="all">All parts</option>'+modelComponentList(modelKey).map(p=>'<option value="'+p+'">'+modelPartLabels[p]+'</option>').join('')+'</select></label><label>Model style <select id="orbit-display" aria-label="Model style" onchange="setOrbitDisplay(this.value)"><option value="smooth">Smooth · animated</option><option value="blocks">Block sculpture · animated</option></select></label><label>Block detail <select id="orbit-density" aria-label="Block detail" onchange="setOrbitDensity(Number(this.value))"><option value="36">Standard · 36 cells</option><option value="56">Fine · 56 cells</option><option value="72">Extra fine · 72 cells</option><option value="104">Ultra fine · 104 cells</option></select></label><span id="orbit-block-count" role="status"></span>':'')+'<label>Animation <select id="orbit-motion" onchange="setOrbitMotion(this.value)"><option value="idle">Idle</option><option value="walk">Walk / move</option><option value="walkstrike">Strike</option><option value="breath">Breath / jaw</option><option value="fly">Wing / aerial motion</option><option value="roll">Dodge / side roll</option></select></label></div><p class="orbit-note"><strong>Original model prototypes, not official Pokémon models.</strong> '+(comparison?'Select Model parts to inspect separate geometry layers. Choose an animation at any block detail level. Prototypes vary in fidelity; imported authorised models remain available in battle.':'Rotate freely to inspect the original stadium and animated creatures.')+'</p>'}
 function setOrbitDisplay(v){if(!orbitSession?.modelKey||!['smooth','blocks'].includes(v))return;orbitSession.display=v;if(v==='blocks'){orbitFocus='studio'}syncOrbitControls();drawOrbit()}
 function setOrbitDensity(v){if(!orbitSession?.modelKey||![36,56,72,104].includes(v))return;orbitSession.density=v;drawOrbit()}
 function setOrbitPart(v){const session=orbitSession;if(!session?.modelKey||orbitFocus!=='studio'||v!=='all'&&!modelComponentList(session.modelKey).includes(v))return;session.part=v;orbitZoom=1;syncOrbitControls();drawOrbit()}
@@ -1663,7 +1718,7 @@ function setOrbitElevation(v){orbitElevation=Math.max(12,Math.min(75,v));syncOrb
 function setOrbitZoom(v){orbitZoom=Math.max(.8,Math.min(1.5,v));syncOrbitControls();drawOrbit()}
 function syncOrbitControls(){for(const [id,value] of [['orbit-yaw',orbitYaw],['orbit-elevation',orbitElevation],['orbit-zoom',orbitZoom],['orbit-focus',orbitFocus]]){const e=document.getElementById(id);if(e)e.value=value}const d=document.getElementById('orbit-degrees');if(d)d.textContent=Math.round(orbitYaw)+'°';const selector=document.getElementById('orbit-part');if(selector){selector.value=orbitSession?.part||'all';selector.disabled=orbitFocus!=='studio'}const blocks=orbitSession?.display==='blocks'&&orbitFocus==='studio',display=document.getElementById('orbit-display'),density=document.getElementById('orbit-density'),motion=document.getElementById('orbit-motion'),count=document.getElementById('orbit-block-count');if(display)display.value=orbitSession?.display||'smooth';if(density){density.value=orbitSession?.density||56;density.disabled=!blocks}if(motion){motion.value=orbitMotion;motion.disabled=false}if(count&&!blocks)count.textContent=''}
 function resetOrbitCamera(){if(orbitSession)orbitSession.part='all';orbitYaw=bugModelPlans[orbitSession?.modelKey]?.kind==='butterfly'?72:28;orbitElevation=orbitSession?.modelKey?20:30;orbitZoom=1;orbitFocus=orbitSession?.modelKey?'studio':'arena';syncOrbitControls();drawOrbit()}
-function drawOrbit(){const session=orbitSession;if(!session)return;const {canvas,ctx,stadium,participants,images}=session,rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,1.6),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(w<2||h<2)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}if(orbitFocus==='studio'&&session.display==='blocks'&&session.modelKey){const mesh=drawBlockSculpture(ctx,w,h,session.modelKey,session.part||'all',session.density,orbitYaw,orbitElevation,orbitZoom);const count=document.getElementById('orbit-block-count');if(count)count.textContent=mesh.cells.toLocaleString()+' solid blocks';return}orbitScene(ctx,w,h,stadium,orbitYaw,orbitElevation,orbitZoom,battleNightAmount(),(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&orbitMotion==='idle'?0:(Date.now()/2400)%1),participants,images,orbitFocus,session.part||'all')}
+function drawOrbit(){const session=orbitSession;if(!session)return;const {canvas,ctx,stadium,participants,images}=session,rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,1.6),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(w<2||h<2)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}if(orbitFocus==='studio'&&session.display==='blocks'&&session.modelKey){const mesh=drawBlockSculpture(ctx,w,h,session.modelKey,session.part||'all',session.density,orbitYaw,orbitElevation,orbitZoom);const count=document.getElementById('orbit-block-count');if(count)count.textContent=mesh.cells.toLocaleString()+' solid blocks';return}orbitScene(ctx,w,h,stadium,orbitYaw,orbitElevation,orbitZoom,battleNightAmount(),(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&orbitMotion==='idle'?0:(Date.now()/(orbitMotion==='walk'?3600:2400))%1),participants,images,orbitFocus,session.part||'all')}
 function closeStadiumOrbit(){const dlg=document.getElementById('stadium-orbit');if(dlg?.open)dlg.close();orbitSession=null}
 function openCreatureModel(k){if(!Object.hasOwn(D,k))return;openStadiumOrbit(k)}
 function openStadiumOrbit(modelKey=null){
