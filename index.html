@@ -2006,7 +2006,7 @@ const countryAnalyticsConfig=/* POKEPEDIA_ANALYTICS_CONFIG */ {"host":"https://u
 const countryConsentKey='pokepedia-country-consent-v1',countrySentKey='pokepedia-country-visit-v1';
 let countrySendPending=false;
 function countryAnalyticsAvailable(){
- return !!countryAnalyticsConfig&&/^https:\/\/(us|eu)\.i\.posthog\.com$/.test(countryAnalyticsConfig.host)&&/^phc_[A-Za-z0-9]+$/.test(countryAnalyticsConfig.token)&&typeof location!=='undefined'&&location.origin==='https://ganeshb83.github.io'&&location.pathname.startsWith('/pokepedia-pages/');
+ return !!countryAnalyticsConfig&&/^https:\/\/(us|eu)\.i\.posthog\.com$/.test(countryAnalyticsConfig.host)&&/^phc_[A-Za-z0-9]+$/.test(countryAnalyticsConfig.token)&&typeof location!=='undefined'&&(location.origin==='https://pokiquest.party'||(location.origin==='https://ganeshb83.github.io'&&location.pathname.startsWith('/pokepedia-pages/')));
 }
 function countryConsent(){try{return localStorage.getItem(countryConsentKey)==='yes'}catch{return false}}
 function countryAnalyticsStatus(message){const el=document.getElementById('analytics-status');if(el)el.textContent=message}

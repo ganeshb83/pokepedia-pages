@@ -11,4 +11,39 @@
    document.getElementById('compare-status').textContent='Comparing '+data[sels[0].value][0]+' and '+data[sels[1].value][0]+'.';
   }
   sels.forEach(s=>s.addEventListener('change',update));update();
- })();</script><footer>PokīQuest is an unofficial fan encyclopedia. Pokémon data: <a href="https://pokeapi.co/">PokeAPI</a> · <a href="https://github.com/PokeAPI/sprites">Artwork source</a>. <a href="https://pokiquest.party/">Interactive encyclopedia and adventures</a>.</footer></main></body></html>
+ })();</script><footer>PokīQuest is an unofficial fan encyclopedia. Pokémon data: <a href="https://pokeapi.co/">PokeAPI</a> · <a href="https://github.com/PokeAPI/sprites">Artwork source</a>. <a href="https://pokiquest.party/">Interactive encyclopedia and adventures</a>.</footer><style>.analytics-privacy{padding:16px 0}.analytics-privacy summary{cursor:pointer}.analytics-privacy button{font:inherit;color:#17263a;background:#fff;border:1px solid #a9c5bb;border-radius:8px;padding:10px;margin:4px;cursor:pointer}</style><footer class="analytics-privacy" id="analytics-privacy" hidden><details id="analytics-details"><summary>Privacy &amp; visitor statistics</summary><p>Optional country statistics for parents and adult visitors. If you agree, PokīQuest sends one visit event per browser tab session to PostHog. PostHog uses your network address to estimate your country; the visit event retains only country-level location information. We do not send your trainer name, collection, game progress, GPS location or session recordings. You can turn this off at any time. The game works the same either way.</p><button type="button" onclick="setCountryAnalytics(true)">Parent/adult: allow country statistics</button><button type="button" onclick="setCountryAnalytics(false)">No thanks / turn off</button><p id="analytics-status" role="status">Country statistics are off.</p></details></footer><script>
+// Consent-first, visit-only analytics; no SDK, cookies, reusable tracker ID or game data.
+const countryAnalyticsConfig=/* POKEPEDIA_ANALYTICS_CONFIG */ {"host":"https://us.i.posthog.com","token":"phc_trc3DFFpogay2ezPpjqExYa5DSPJQskndssN2od2iekR"};
+const countryConsentKey='pokepedia-country-consent-v1',countrySentKey='pokepedia-country-visit-v1';
+let countrySendPending=false;
+function countryAnalyticsAvailable(){
+ return !!countryAnalyticsConfig&&/^https:\/\/(us|eu)\.i\.posthog\.com$/.test(countryAnalyticsConfig.host)&&/^phc_[A-Za-z0-9]+$/.test(countryAnalyticsConfig.token)&&typeof location!=='undefined'&&(location.origin==='https://pokiquest.party'||(location.origin==='https://ganeshb83.github.io'&&location.pathname.startsWith('/pokepedia-pages/')));
+}
+function countryConsent(){try{return localStorage.getItem(countryConsentKey)==='yes'}catch{return false}}
+function countryAnalyticsStatus(message){const el=document.getElementById('analytics-status');if(el)el.textContent=message}
+async function sendCountryVisit(){
+ if(!countryAnalyticsAvailable()||!countryConsent()||countrySendPending)return false;
+ // If session storage is unavailable, fail closed rather than overcount refreshes.
+ try{if(sessionStorage.getItem(countrySentKey))return false;sessionStorage.setItem(countrySentKey,'1')}catch{return false}
+ countrySendPending=true;
+ try{
+  const response=await fetch(countryAnalyticsConfig.host+'/i/v0/e/',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:countryAnalyticsConfig.token,event:'pokepedia_visit',distinct_id:crypto.randomUUID(),properties:{$process_person_profile:false,$geoip_disable:true,pokepedia_country_share:true}})});
+  if(!response.ok)throw Error('Visit not accepted');
+  return true;
+ }catch{try{sessionStorage.removeItem(countrySentKey)}catch{}return false}
+ finally{countrySendPending=false}
+}
+function setCountryAnalytics(allow){
+ if(!countryAnalyticsAvailable())return;
+ try{localStorage.setItem(countryConsentKey,allow===true?'yes':'no')}catch{countryAnalyticsStatus('Could not save your choice. Statistics are off.');return}
+ countryAnalyticsStatus(allow===true?'Country statistics are on. You can turn them off here.':'Country statistics are off.');
+ if(allow===true)void sendCountryVisit();
+}
+function initCountryAnalytics(){
+ if(!countryAnalyticsAvailable())return;
+ const footer=document.getElementById('analytics-privacy');if(footer)footer.hidden=false;
+ const details=document.getElementById('analytics-details');try{if(details&&!localStorage.getItem(countryConsentKey))details.open=true}catch{}
+ if(countryConsent()){countryAnalyticsStatus('Country statistics are on. You can turn them off here.');void sendCountryVisit()}
+}
+initCountryAnalytics();
+</script></main></body></html>
