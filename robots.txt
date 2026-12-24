@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pokiquest.party/sitemap.xml
